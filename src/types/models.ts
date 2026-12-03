@@ -181,3 +181,26 @@ export interface AppAlert {
   detail: string;
   occurredAt: string;
 }
+
+export type RoomStatus = 'operational' | 'needs_repair' | 'broken';
+export type RoomEquipmentStatus = 'working' | 'needs_repair' | 'broken';
+
+export interface RoomEquipmentItem {
+  id: string;
+  name: string;
+  quantity: string;
+  status: RoomEquipmentStatus;
+  notes?: string;
+}
+
+export interface RoomRecord {
+  id: string;
+  name: string;
+  number: string;
+  floor: string;
+  status: RoomStatus;
+  equipment: RoomEquipmentItem[];
+  schemaImage: string;
+  notes: string;
+  updatedAtIso: string;
+}

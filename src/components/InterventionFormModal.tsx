@@ -99,7 +99,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
     initialIntervention?.equipmentCode || ''
   );
   const [equipmentType, setEquipmentType] = useState<EquipmentType>(
-    ((initialIntervention?.equipmentType || fromTask?.equipmentType || 'compresseur') as EquipmentType)
+    (initialIntervention?.equipmentType || fromTask?.equipmentType || 'compresseur') as EquipmentType
   );
   const [location, setLocation] = useState<string>(
     initialIntervention?.location || fromTask?.location || ''
@@ -115,7 +115,8 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
 
   const [selectedWorkerIds, setSelectedWorkerIds] = useState<string[]>(defaultWorkerIds);
   const [problem, setProblem] = useState<string>(
-    initialIntervention?.problem || (fromTask ? `${fromTask.title}${fromTask.description ? ` — ${fromTask.description}` : ''}` : '')
+    initialIntervention?.problem ||
+      (fromTask ? `${fromTask.title}${fromTask.description ? ` — ${fromTask.description}` : ''}` : '')
   );
   const [safetyRisk, setSafetyRisk] = useState<boolean>(
     initialIntervention?.safetyRisk ?? (fromTask?.priority === 'high_safety')
@@ -316,7 +317,9 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
     try {
       const token = await auth.currentUser?.getIdToken();
       if (!token) throw new Error('Not signed in');
-      const images = photos.map(splitDataUrl).filter((x): x is { mimeType: string; data: string } => Boolean(x));
+      const images = photos
+        .map(splitDataUrl)
+        .filter((x): x is { mimeType: string; data: string } => Boolean(x));
       const audio = audioRecording ? splitDataUrl(audioRecording) : null;
 
       const res = await fetch('/api/ai/summarize-media', {
@@ -390,7 +393,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
         actorUid: currentUid,
         actorName: currentUserName,
         actorRole: role,
-        action: isEditing ? (lang === 'fr' ? 'Mise à jour fiche' : 'تعديل السجل') : (lang === 'fr' ? 'Création fiche' : 'إنشاء سجل'),
+        action: isEditing
+          ? lang === 'fr'
+            ? 'Mise à jour fiche'
+            : 'تعديل السجل'
+          : lang === 'fr'
+          ? 'Création fiche'
+          : 'إنشاء سجل',
         timestampIso: nowIso,
         note: status,
       };
@@ -444,17 +453,20 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
     }
   };
 
+  const inputCls =
+    'w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
-      <div className="bg-white w-full sm:max-w-2xl max-h-[94vh] rounded-t-3xl sm:rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+      <div className="bg-white dark:bg-[#0e1b33] w-full sm:max-w-2xl max-h-[94vh] rounded-t-3xl sm:rounded-2xl border border-blue-200 dark:border-blue-800 flex flex-col overflow-hidden">
+        <div className="px-5 py-4 bg-blue-700 dark:bg-blue-900 text-white flex items-center justify-between shrink-0">
+          <h2 className="text-lg font-extrabold">
             {isEditing ? t.formEditIntervention : t.formNewIntervention}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-blue-800/70 hover:bg-blue-800 text-white"
           >
             <X className="w-5 h-5" />
           </button>
@@ -462,13 +474,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
 
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-5">
           {!isOnline && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-bold">
               {t.offlineBanner}
             </div>
           )}
 
           {formError && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-bold flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{formError}</span>
             </div>
@@ -477,11 +489,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
           {/* Equipment & Location */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-sm font-bold text-slate-900">{t.fieldEquipment}</label>
+              <label className="text-sm font-extrabold text-slate-950 dark:text-white">
+                {t.fieldEquipment}
+              </label>
               <button
                 type="button"
                 onClick={() => setManualEquipment(!manualEquipment)}
-                className="text-xs font-semibold text-sky-700 hover:underline min-h-[36px] px-2"
+                className="text-xs font-extrabold text-blue-700 dark:text-blue-300 hover:underline min-h-[36px] px-2"
               >
                 {manualEquipment ? t.selectEquipmentManual : t.manualEquipmentEntry}
               </button>
@@ -491,9 +505,11 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
               <select
                 value={equipmentId}
                 onChange={(e) => handleEquipmentSelect(e.target.value)}
-                className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
+                className="w-full min-h-[48px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] px-3 text-sm font-bold text-slate-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="">{lang === 'fr' ? '-- Choisir un équipement --' : '-- اختر معدة --'}</option>
+                <option value="">
+                  {lang === 'fr' ? '-- Choisir un équipement --' : '-- اختر معدة --'}
+                </option>
                 {equipmentList.map((eq) => (
                   <option key={eq.id} value={eq.id}>
                     {eq.name} ({eq.code}) — {eq.location}
@@ -504,30 +520,36 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldEquipmentName} *</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldEquipmentName} *
+                </label>
                 <input
                   type="text"
                   required
                   value={equipmentName}
                   onChange={(e) => setEquipmentName(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldEquipmentCode}</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldEquipmentCode}
+                </label>
                 <input
                   type="text"
                   value={equipmentCode}
                   onChange={(e) => setEquipmentCode(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-mono-tabular"
+                  className={`${inputCls} font-mono-tabular`}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldEquipmentType} *</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldEquipmentType} *
+                </label>
                 <select
                   value={equipmentType}
                   onChange={(e) => setEquipmentType(e.target.value as EquipmentType)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className={inputCls}
                 >
                   {(Object.keys(t.equipmentTypes) as EquipmentType[]).map((key) => (
                     <option key={key} value={key}>
@@ -537,13 +559,15 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldLocation} *</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldLocation} *
+                </label>
                 <input
                   type="text"
                   required
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -551,57 +575,65 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
 
           {/* Workers */}
           <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-900">{t.fieldWorkers}</label>
+            <label className="block text-sm font-extrabold text-slate-950 dark:text-white">
+              {t.fieldWorkers}
+            </label>
             <div className="flex flex-wrap gap-2">
-              {rosterList.filter((r) => r.active).map((member) => {
-                const selected = selectedWorkerIds.includes(member.id);
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => toggleWorker(member.id)}
-                    className={`min-h-[44px] px-4 rounded-xl border text-sm font-medium transition-colors ${
-                      selected
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {member.name}
-                  </button>
-                );
-              })}
+              {rosterList
+                .filter((r) => r.active)
+                .map((member) => {
+                  const selected = selectedWorkerIds.includes(member.id);
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => toggleWorker(member.id)}
+                      className={`min-h-[44px] px-4 rounded-xl border text-sm font-bold transition-colors ${
+                        selected
+                          ? 'bg-blue-700 dark:bg-blue-600 text-white border-blue-700 dark:border-blue-500'
+                          : 'bg-white dark:bg-[#071121] text-slate-900 dark:text-blue-100 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950'
+                      }`}
+                    >
+                      {member.name}
+                    </button>
+                  );
+                })}
             </div>
           </div>
 
           {/* Problem & Safety/Impact */}
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-1">{t.fieldProblem} *</label>
+              <label className="block text-sm font-extrabold text-slate-950 dark:text-white mb-1">
+                {t.fieldProblem} *
+              </label>
               <textarea
                 required
                 rows={3}
                 value={problem}
                 onChange={(e) => setProblem(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+                className="w-full rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white p-3 text-sm font-medium"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="min-h-[48px] flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <label className="min-h-[48px] flex items-center gap-3 p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-[#071121] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={safetyRisk}
                   onChange={(e) => setSafetyRisk(e.target.checked)}
                   className="w-5 h-5 accent-red-600"
                 />
-                <span className="text-sm font-semibold text-slate-800">{t.fieldSafetyRisk}</span>
+                <span className="text-sm font-bold text-slate-950 dark:text-white">
+                  {t.fieldSafetyRisk}
+                </span>
               </label>
 
               <div>
                 <select
                   value={serviceImpact}
                   onChange={(e) => setServiceImpact(e.target.value as ServiceImpact)}
-                  className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className="w-full min-h-[48px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold"
                 >
                   {(Object.keys(t.serviceImpacts) as ServiceImpact[]).map((key) => (
                     <option key={key} value={key}>
@@ -616,11 +648,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
           {/* Measurements with Units */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-sm font-bold text-slate-900">{t.fieldMeasurements}</label>
+              <label className="text-sm font-extrabold text-slate-950 dark:text-white">
+                {t.fieldMeasurements}
+              </label>
               <button
                 type="button"
                 onClick={() => addMeasurementRow()}
-                className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold hover:bg-slate-200"
+                className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-200 text-xs font-extrabold hover:bg-blue-100"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t.addMeasurement}</span>
@@ -633,7 +667,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                   key={preset.labelFr}
                   type="button"
                   onClick={() => addMeasurementRow(preset)}
-                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 hover:bg-slate-100"
+                  className="min-h-[36px] px-2.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-[#071121] text-xs font-bold text-slate-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-950"
                 >
                   + {lang === 'fr' ? preset.labelFr : preset.labelAr}
                 </button>
@@ -651,7 +685,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row))
                     )
                   }
-                  className="col-span-5 min-h-[44px] rounded-xl border border-slate-300 px-2.5 text-sm"
+                  className="col-span-5 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold"
                 />
                 <input
                   type="text"
@@ -662,7 +696,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row))
                     )
                   }
-                  className="col-span-3 min-h-[44px] rounded-xl border border-slate-300 px-2.5 text-sm font-mono-tabular"
+                  className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold font-mono-tabular"
                 />
                 <select
                   value={m.unit}
@@ -671,7 +705,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
                     )
                   }
-                  className="col-span-3 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm font-mono-tabular"
+                  className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2 text-sm font-bold font-mono-tabular"
                 >
                   {MEASUREMENT_UNITS.map((u) => (
                     <option key={u} value={u}>
@@ -682,7 +716,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMeasurements((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 hover:bg-red-50 rounded-xl"
+                  className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-xl"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -692,23 +726,27 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
 
           {/* Checks & Work Done */}
           <div>
-            <label className="block text-sm font-bold text-slate-900 mb-1">{t.fieldChecksAndWork}</label>
+            <label className="block text-sm font-extrabold text-slate-950 dark:text-white mb-1">
+              {t.fieldChecksAndWork}
+            </label>
             <textarea
               rows={3}
               value={checksAndWork}
               onChange={(e) => setChecksAndWork(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+              className="w-full rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white p-3 text-sm font-medium"
             />
           </div>
 
           {/* Spare Parts Used */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-slate-900">{t.fieldSpareParts}</label>
+              <label className="text-sm font-extrabold text-slate-950 dark:text-white">
+                {t.fieldSpareParts}
+              </label>
               <button
                 type="button"
                 onClick={addSparePartRow}
-                className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold hover:bg-slate-200"
+                className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-200 text-xs font-extrabold hover:bg-blue-100"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t.addSparePart}</span>
@@ -725,7 +763,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
                     )
                   }
-                  className="col-span-6 min-h-[44px] rounded-xl border border-slate-300 px-2.5 text-sm"
+                  className="col-span-6 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold"
                 />
                 <input
                   type="text"
@@ -736,7 +774,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, quantity: e.target.value } : row))
                     )
                   }
-                  className="col-span-2 min-h-[44px] rounded-xl border border-slate-300 px-2 text-sm font-mono-tabular"
+                  className="col-span-2 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2 text-sm font-bold font-mono-tabular"
                 />
                 <select
                   value={part.unit}
@@ -745,7 +783,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                       prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
                     )
                   }
-                  className="col-span-3 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm"
+                  className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2 text-sm font-bold"
                 >
                   {(lang === 'fr' ? PART_UNITS_FR : PART_UNITS_AR).map((u) => (
                     <option key={u} value={u}>
@@ -756,7 +794,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSpareParts((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 hover:bg-red-50 rounded-xl"
+                  className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-xl"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -765,13 +803,15 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
           </div>
 
           {/* Photos & Voice Recording */}
-          <div className="space-y-3 border-t border-slate-200 pt-4">
+          <div className="space-y-3 border-t border-blue-100 dark:border-blue-900 pt-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-bold text-slate-900">{t.fieldPhotos}</label>
+                <label className="text-sm font-extrabold text-slate-950 dark:text-white">
+                  {t.fieldPhotos}
+                </label>
                 {photos.length < 3 && (
-                  <label className="min-h-[44px] px-3 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                    <Camera className="w-4 h-4" />
+                  <label className="min-h-[44px] px-3 inline-flex items-center gap-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 cursor-pointer">
+                    <Camera className="w-4 h-4 text-blue-700 dark:text-blue-300" />
                     <span>{t.addPhoto}</span>
                     <input
                       type="file"
@@ -787,12 +827,15 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
               {photos.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   {photos.map((src, idx) => (
-                    <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                    <div
+                      key={idx}
+                      className="relative aspect-square rounded-xl overflow-hidden border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-[#071121]"
+                    >
                       <img src={src} alt={`photo-${idx + 1}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                        className="absolute top-1.5 right-1.5 w-8 h-8 rounded-lg bg-slate-900/75 text-white flex items-center justify-center"
+                        className="absolute top-1.5 right-1.5 w-8 h-8 rounded-lg bg-slate-950/75 text-white flex items-center justify-center"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -803,22 +846,24 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="block text-sm font-bold text-slate-900">{t.fieldAudio}</label>
+              <label className="block text-sm font-extrabold text-slate-950 dark:text-white">
+                {t.fieldAudio}
+              </label>
               <div className="flex flex-wrap gap-2">
                 {!recording ? (
                   <button
                     type="button"
                     onClick={startVoiceRecording}
-                    className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950"
                   >
-                    <Mic className="w-4 h-4 text-red-600" />
+                    <Mic className="w-4 h-4 text-red-600 dark:text-red-400" />
                     <span>{t.startRecord}</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={stopVoiceRecording}
-                    className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl bg-red-600 text-white text-xs font-semibold"
+                    className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl bg-red-600 text-white text-xs font-extrabold"
                   >
                     <Square className="w-4 h-4" />
                     <span>
@@ -827,8 +872,8 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                   </button>
                 )}
 
-                <label className="min-h-[44px] px-3 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                  <Upload className="w-4 h-4" />
+                <label className="min-h-[44px] px-3 inline-flex items-center gap-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 cursor-pointer">
+                  <Upload className="w-4 h-4 text-blue-700 dark:text-blue-300" />
                   <span>{t.uploadAudio}</span>
                   <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
                 </label>
@@ -837,7 +882,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setAudioRecording('')}
-                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
                   >
                     {t.clearAudio}
                   </button>
@@ -853,43 +898,53 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                   type="button"
                   disabled={summarizingAi}
                   onClick={handleSummarizeMedia}
-                  className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl bg-sky-700 text-white text-xs font-semibold hover:bg-sky-800 disabled:opacity-60"
+                  className="min-h-[44px] px-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-xs font-extrabold disabled:opacity-60"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{summarizingAi ? t.saving : t.summarizeMediaAi}</span>
                 </button>
-                {aiError && <p className="text-xs text-red-600">{aiError}</p>}
+                {aiError && <p className="text-xs font-bold text-red-600 dark:text-red-400">{aiError}</p>}
               </div>
             )}
 
             {aiMediaSummaryText && (
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                <p className="text-xs font-bold text-slate-800">{t.aiSummaryTitle}</p>
-                <p className="text-[11px] text-amber-700">{t.aiSummaryNotice}</p>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap">{aiMediaSummaryText}</p>
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-[#071121] border border-blue-200 dark:border-blue-800 space-y-1">
+                <p className="text-xs font-extrabold text-slate-950 dark:text-white">
+                  {t.aiSummaryTitle}
+                </p>
+                <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                  {t.aiSummaryNotice}
+                </p>
+                <p className="text-xs font-medium text-slate-800 dark:text-blue-100 whitespace-pre-wrap">
+                  {aiMediaSummaryText}
+                </p>
               </div>
             )}
           </div>
 
           {/* Outcome & Status */}
-          <div className="space-y-3 border-t border-slate-200 pt-4">
+          <div className="space-y-3 border-t border-blue-100 dark:border-blue-900 pt-4">
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-1">{t.fieldResult}</label>
+              <label className="block text-sm font-extrabold text-slate-950 dark:text-white mb-1">
+                {t.fieldResult}
+              </label>
               <textarea
                 rows={2}
                 value={result}
                 onChange={(e) => setResult(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+                className="w-full rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white p-3 text-sm font-medium"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldReturnedToService}</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldReturnedToService}
+                </label>
                 <select
                   value={returnedToService}
                   onChange={(e) => setReturnedToService(e.target.value as ReturnedToService)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className={inputCls}
                 >
                   {(Object.keys(t.returnedToServiceLabels) as ReturnedToService[]).map((key) => (
                     <option key={key} value={key}>
@@ -900,11 +955,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldStatus}</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                  {t.fieldStatus}
+                </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as InterventionStatus)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className={inputCls}
                 >
                   <option value="new">{t.statuses.new}</option>
                   <option value="in_progress">{t.statuses.in_progress}</option>
@@ -916,26 +973,30 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">{t.fieldRemainingOpen}</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
+                {t.fieldRemainingOpen}
+              </label>
               <textarea
                 rows={2}
                 value={remainingOpen}
                 onChange={(e) => setRemainingOpen(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+                className="w-full rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white p-3 text-sm font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
                 {t.fieldOccurredAt}{' '}
-                <span className="font-normal text-slate-500">({t.managerCanEditTime})</span>
+                <span className="font-normal text-slate-500 dark:text-blue-300">
+                  ({t.managerCanEditTime})
+                </span>
               </label>
               <input
                 type="datetime-local"
                 value={occurredAtLocal}
                 disabled={role !== 'manager'}
                 onChange={(e) => setOccurredAtLocal(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-mono-tabular disabled:opacity-75"
+                className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold font-mono-tabular disabled:opacity-75"
               />
             </div>
           </div>
@@ -944,14 +1005,14 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-h-[48px] rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="flex-1 min-h-[48px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white text-sm font-bold hover:bg-blue-50 dark:hover:bg-blue-950"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-[2] min-h-[48px] rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-60"
+              className="flex-[2] min-h-[48px] rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-sm font-extrabold disabled:opacity-60"
             >
               {saving ? t.saving : t.saveIntervention}
             </button>

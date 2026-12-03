@@ -46,11 +46,13 @@ export const InterventionsListView: React.FC<InterventionsListViewProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">{t.navInterventions}</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white">
+          {t.navInterventions}
+        </h1>
         <button
           type="button"
           onClick={onNewIntervention}
-          className="min-h-[48px] px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800"
+          className="min-h-[48px] px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-extrabold"
         >
           <Plus className="w-5 h-5" />
           <span>{t.shortcutLogIntervention}</span>
@@ -58,40 +60,44 @@ export const InterventionsListView: React.FC<InterventionsListViewProps> = ({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        {(['all', 'open', 'new', 'in_progress', 'needs_review', 'completed'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setFilter(tab)}
-            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
-              filter === tab
-                ? 'bg-slate-900 text-white'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {tab === 'all' ? t.filterAll : tab === 'open' ? t.filterOpen : t.statuses[tab]}
-          </button>
-        ))}
+        {(['all', 'open', 'new', 'in_progress', 'needs_review', 'completed'] as const).map(
+          (tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap ${
+                filter === tab
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                  : 'bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-slate-950 dark:text-blue-100 hover:bg-blue-50 dark:hover:bg-blue-950'
+              }`}
+            >
+              {tab === 'all' ? t.filterAll : tab === 'open' ? t.filterOpen : t.statuses[tab]}
+            </button>
+          )
+        )}
       </div>
 
       <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute top-3.5 start-3.5" />
+        <Search className="w-4 h-4 text-blue-700 dark:text-blue-300 absolute top-3.5 start-3.5" />
         <input
           type="text"
           placeholder={t.searchPlaceholder}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-white ps-10 pe-4 text-sm"
+          className="w-full min-h-[46px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white ps-10 pe-4 text-sm font-semibold"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-3">
-          <p className="text-sm text-slate-500">{t.noInterventionsYet}</p>
+        <div className="p-8 rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-center space-y-3">
+          <p className="text-base font-bold text-slate-800 dark:text-blue-100">
+            {t.noInterventionsYet}
+          </p>
           <button
             type="button"
             onClick={onNewIntervention}
-            className="min-h-[44px] px-5 rounded-xl bg-slate-900 text-white text-sm font-semibold"
+            className="min-h-[46px] px-5 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-sm font-extrabold"
           >
             {t.logFirstIntervention}
           </button>
@@ -105,21 +111,29 @@ export const InterventionsListView: React.FC<InterventionsListViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectIntervention(item)}
-                className="text-start bg-white border border-slate-200 rounded-2xl p-4 hover:border-slate-300 transition-colors space-y-2"
+                className="text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4 hover:border-blue-500 transition-colors space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-base font-bold text-slate-900 truncate">{item.equipmentName}</h3>
-                    <p className="text-xs text-slate-500 font-mono-tabular truncate">
+                    <h3 className="text-base font-extrabold text-slate-950 dark:text-white truncate">
+                      {item.equipmentName}
+                    </h3>
+                    <p className="text-xs font-bold text-blue-700 dark:text-blue-300 font-mono-tabular truncate">
                       {item.equipmentCode || '-'} · {item.location} · {item.workerNames.join(', ')}
                     </p>
                   </div>
                   <StatusLabel status={item.status} lang={lang} />
                 </div>
-                <p className="text-sm text-slate-700 line-clamp-2">{item.problem}</p>
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
+                  {item.problem}
+                </p>
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-blue-100 dark:border-blue-900">
                   <PriorityLabel priority={item.priority} lang={lang} />
-                  <span className={`font-mono-tabular ${overdue ? 'text-red-700 font-bold' : 'text-slate-500'}`}>
+                  <span
+                    className={`font-mono-tabular font-bold ${
+                      overdue ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-blue-200'
+                    }`}
+                  >
                     {new Date(item.occurredAt).toLocaleString(lang === 'fr' ? 'fr-FR' : 'ar-MA', {
                       dateStyle: 'short',
                       timeStyle: 'short',

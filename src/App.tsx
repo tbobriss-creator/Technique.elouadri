@@ -6,10 +6,13 @@ import {
   Bot,
   CheckSquare,
   Cpu,
+  DoorOpen,
   Globe,
   Home,
   LogOut,
+  Moon,
   Snowflake,
+  Sun,
   Users,
   WifiOff,
   Wrench,
@@ -24,6 +27,7 @@ import {
 } from './firebase';
 import { getT } from './i18n/translations';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useTheme } from './hooks/useTheme';
 import {
   AuditLogEntry,
   Equipment,
@@ -32,6 +36,7 @@ import {
   Language,
   ManagerSettings,
   OfflineQueuedIntervention,
+  RoomRecord,
   TaskItem,
   TeamAccount,
   TeamRosterMember,
@@ -58,6 +63,7 @@ import {
   removeQueuedIntervention,
   saveQueuedIntervention,
 } from './utils/offlineQueue';
+import { loadRoomsFromStorage } from './utils/roomsStorage';
 import { AuthGate } from './components/AuthGate';
 import { EquipmentManager } from './components/EquipmentManager';
 import { InterventionDetailModal } from './components/InterventionDetailModal';
@@ -65,8 +71,9 @@ import { InterventionFormModal } from './components/InterventionFormModal';
 import { InterventionsListView } from './components/InterventionsListView';
 import { ManagerAIAssistant } from './components/ManagerAIAssistant';
 import { ManagerDashboard, ManagerSection } from './components/ManagerDashboard';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAInstallButton, PWAInstallModal } from './components/PWAInstallButton';
 import { ReportsView } from './components/ReportsView';
+import { RoomsManager } from './components/RoomsManager';
 import { TasksManager } from './components/TasksManager';
 import { TeamManager } from './components/TeamManager';
 import { WorkerHome } from './components/WorkerHome';
@@ -78,6 +85,8 @@ export default function App() {
   });
   const t = getT(lang);
   const isOnline = useOnlineStatus();
+  const { theme, toggleTheme } = useTheme();
+  const [installModalOpen, setInstallModalOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -117,6 +126,7 @@ export default function App() {
   const [equipmentList, setEquipmentList] = useState<Equipment[]>([]);
   const [tasksList, setTasksList] = useState<TaskItem[]>([]);
   const [interventionsList, setInterventionsList] = useState<Intervention[]>([]);
+  const [roomsList, setRoomsList] = useState<RoomRecord[]>(() => loadRoomsFromStorage());
 
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueuedIntervention[]>([]);
   const [syncingQueue, setSyncingQueue] = useState(false);
@@ -500,6 +510,8 @@ export default function App() {
       <AuthGate
         mode="loading"
         lang={lang}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onToggleLang={() => setLang((l) => (l === 'ar' ? 'fr' : 'ar'))}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
@@ -512,6 +524,8 @@ export default function App() {
       <AuthGate
         mode="login"
         lang={lang}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onToggleLang={() => setLang((l) => (l === 'ar' ? 'fr' : 'ar'))}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
@@ -525,6 +539,8 @@ export default function App() {
       <AuthGate
         mode="claim_manager"
         lang={lang}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onToggleLang={() => setLang((l) => (l === 'ar' ? 'fr' : 'ar'))}
         onSignIn={handleSignIn}
         onSwitchAccount={handleSwitchAccount}
@@ -542,6 +558,8 @@ export default function App() {
       <AuthGate
         mode="unauthorized"
         lang={lang}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onToggleLang={() => setLang((l) => (l === 'ar' ? 'fr' : 'ar'))}
         onSignIn={handleSignIn}
         onSwitchAccount={handleSwitchAccount}
@@ -551,11 +569,16 @@ export default function App() {
     );
   }
 
-  const managerNavItems: Array<{ id: ManagerSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const managerNavItems: Array<{
+    id: ManagerSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'home', label: t.navHome, icon: Home },
+    { id: 'rooms', label: t.navRooms, icon: DoorOpen },
+    { id: 'equipment', label: t.navEquipment, icon: Cpu },
     { id: 'interventions', label: t.navInterventions, icon: Wrench },
     { id: 'tasks', label: t.navTasks, icon: CheckSquare },
-    { id: 'equipment', label: t.navEquipment, icon: Cpu },
     { id: 'team', label: t.navTeam, icon: Users },
     { id: 'reports', label: t.navReports, icon: BarChart3 },
     { id: 'ai', label: t.navAI, icon: Bot },
@@ -566,41 +589,63 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-white dark:bg-[#071121] text-slate-950 dark:text-white flex flex-col transition-colors">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 no-print">
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Snowflake className="w-5 h-5 text-sky-700" />
-          <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0e1b33]/95 backdrop-blur-md border-b border-blue-200 dark:border-blue-900 px-3 sm:px-6 flex items-center justify-between gap-2 no-print">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <Snowflake className="w-4 h-4" />
+          </div>
+          <span className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white whitespace-nowrap">
             {t.appName}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <PWAInstallButton lang={lang} />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton
+            lang={lang}
+            compact
+            onTrigger={() => setInstallModalOpen(true)}
+          />
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? t.dayModeFull : t.nightModeFull}
+            className="min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 whitespace-nowrap"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+            )}
+            <span className="hidden sm:inline">{theme === 'dark' ? t.dayMode : t.nightMode}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setLang((l) => (l === 'ar' ? 'fr' : 'ar'))}
-            className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 whitespace-nowrap"
           >
-            <Globe className="w-4 h-4" />
+            <Globe className="w-3.5 h-3.5 text-blue-700 dark:text-blue-300" />
             <span>{t.langSwitch}</span>
           </button>
+
           <button
             type="button"
             onClick={handleSignOut}
             title={t.signOut}
-            className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 whitespace-nowrap"
           >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">{t.signOut}</span>
+            <LogOut className="w-3.5 h-3.5 text-blue-700 dark:text-blue-300" />
+            <span className="hidden md:inline">{t.signOut}</span>
           </button>
         </div>
       </header>
 
       {/* Offline Banner */}
       {!isOnline && (
-        <div className="bg-amber-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 no-print">
+        <div className="bg-amber-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 no-print">
           <WifiOff className="w-4 h-4 shrink-0" />
           <span>{t.offlineBanner}</span>
         </div>
@@ -609,10 +654,12 @@ export default function App() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* Desktop Manager Sidebar */}
         {role === 'manager' && (
-          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-e border-slate-200 bg-white p-4 space-y-1 no-print">
-            <div className="px-3 py-2 mb-2 text-xs text-slate-500 border-b border-slate-100">
-              <p className="font-bold text-slate-900 truncate">{currentUserName}</p>
-              <p className="truncate">{t.roleManager}</p>
+          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-e border-blue-200 dark:border-blue-900 bg-white dark:bg-[#0e1b33] p-4 space-y-1.5 no-print">
+            <div className="px-3 py-2.5 mb-2 text-xs border-b border-blue-100 dark:border-blue-900">
+              <p className="text-sm font-extrabold text-slate-950 dark:text-white truncate">
+                {currentUserName}
+              </p>
+              <p className="font-bold text-blue-700 dark:text-blue-300 truncate">{t.roleManager}</p>
             </div>
             {managerNavItems.map((item) => {
               const Icon = item.icon;
@@ -625,10 +672,10 @@ export default function App() {
                     if (item.id === 'interventions') setInterventionFilter('all');
                     setManagerSection(item.id);
                   }}
-                  className={`min-h-[44px] px-3.5 rounded-xl flex items-center gap-3 text-sm font-semibold transition-colors ${
+                  className={`min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-sm font-extrabold transition-colors ${
                     active
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                      : 'text-slate-900 dark:text-blue-100 hover:bg-blue-50 dark:hover:bg-blue-950'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -640,7 +687,7 @@ export default function App() {
         )}
 
         {/* Main Viewport */}
-        <main className={`flex-1 min-w-0 p-4 sm:p-6 ${role === 'manager' ? 'pb-24 lg:pb-8' : 'pb-8'}`}>
+        <main className={`flex-1 min-w-0 p-3 sm:p-6 ${role === 'manager' ? 'pb-24 lg:pb-8' : 'pb-8'}`}>
           {role === 'worker' ? (
             <WorkerHome
               lang={lang}
@@ -669,6 +716,7 @@ export default function App() {
               {managerSection === 'home' && (
                 <ManagerDashboard
                   lang={lang}
+                  rooms={roomsList}
                   interventions={interventionsList}
                   tasks={tasksList}
                   rosterList={rosterList}
@@ -683,6 +731,10 @@ export default function App() {
                   }}
                   onSelectIntervention={(item) => setSelectedIntervention(item)}
                 />
+              )}
+
+              {managerSection === 'rooms' && (
+                <RoomsManager lang={lang} onRoomsCountChange={setRoomsList} />
               )}
 
               {managerSection === 'interventions' && (
@@ -765,13 +817,13 @@ export default function App() {
 
       {/* Mobile Bottom Tab Bar (Manager only — 5 core thumb destinations) */}
       {role === 'manager' && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 items-center no-print">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#0e1b33]/95 backdrop-blur-md border-t border-blue-200 dark:border-blue-900 grid grid-cols-5 items-center no-print">
           {[
             { id: 'home' as ManagerSection, label: t.navHome, icon: Home },
+            { id: 'rooms' as ManagerSection, label: t.navRooms, icon: DoorOpen },
+            { id: 'equipment' as ManagerSection, label: t.navEquipment, icon: Cpu },
             { id: 'interventions' as ManagerSection, label: t.navInterventions, icon: Wrench },
             { id: 'tasks' as ManagerSection, label: t.navTasks, icon: CheckSquare },
-            { id: 'reports' as ManagerSection, label: t.navReports, icon: BarChart3 },
-            { id: 'ai' as ManagerSection, label: t.navAI, icon: Bot },
           ].map((item) => {
             const Icon = item.icon;
             const active = managerSection === item.id;
@@ -783,17 +835,26 @@ export default function App() {
                   if (item.id === 'interventions') setInterventionFilter('all');
                   setManagerSection(item.id);
                 }}
-                className={`h-full flex flex-col items-center justify-center gap-0.5 px-1 ${
-                  active ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+                className={`h-full flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+                  active
+                    ? 'text-blue-700 dark:text-blue-300 font-extrabold bg-blue-50/70 dark:bg-blue-950/60'
+                    : 'text-slate-700 dark:text-blue-200 font-bold'
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-[10px] truncate max-w-full">{item.label}</span>
+                <span className="text-[11px] truncate max-w-full">{item.label}</span>
               </button>
             );
           })}
         </nav>
       )}
+
+      {/* PWA Install Modal */}
+      <PWAInstallModal
+        lang={lang}
+        isOpen={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+      />
 
       {/* Modals */}
       {formModalOpen && (

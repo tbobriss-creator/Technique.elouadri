@@ -128,16 +128,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
-        <h1 className="text-xl font-bold text-slate-900">{t.reportsTitle}</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white">
+          {t.reportsTitle}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex p-1 bg-slate-100 rounded-xl">
+          <div className="flex p-1 bg-blue-50 dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-xl">
             <button
               type="button"
               onClick={() => setPeriod('daily')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold ${
-                period === 'daily' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`min-h-[38px] px-3 rounded-lg text-xs font-extrabold ${
+                period === 'daily'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                  : 'text-slate-900 dark:text-blue-100'
               }`}
             >
               {t.reportDaily}
@@ -145,8 +149,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => setPeriod('weekly')}
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold ${
-                period === 'weekly' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`min-h-[38px] px-3 rounded-lg text-xs font-extrabold ${
+                period === 'weekly'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                  : 'text-slate-900 dark:text-blue-100'
               }`}
             >
               {t.reportWeekly}
@@ -157,13 +163,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             type="date"
             value={anchorDate}
             onChange={(e) => setAnchorDate(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-mono-tabular"
+            className="min-h-[42px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-3 text-sm font-bold font-mono-tabular"
           />
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[42px] px-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
+            className="min-h-[42px] px-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-xs font-extrabold"
           >
             <Printer className="w-4 h-4" />
             <span>{t.reportPrint}</span>
@@ -173,54 +179,72 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.reportCompletedWork}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-emerald-700 mt-1">
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
+            {t.reportCompletedWork}
+          </p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-emerald-700 dark:text-emerald-400 mt-1">
             {reportData.completedWork.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.reportParticipatingWorkers}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-slate-900 mt-1">
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
+            {t.reportParticipatingWorkers}
+          </p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-slate-950 dark:text-white mt-1">
             {reportData.workers.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.reportMeasurements}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-sky-700 mt-1">
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
+            {t.reportMeasurements}
+          </p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-blue-700 dark:text-blue-300 mt-1">
             {reportData.measurementsList.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.dashboardOverdue}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-red-700 mt-1">
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
+            {t.dashboardOverdue}
+          </p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-red-600 dark:text-red-400 mt-1">
             {reportData.overdueOnly.length}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Completed & Participating Workers */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+        <section className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-5 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">{t.reportParticipatingWorkers}</h2>
-            <p className="text-sm text-slate-700 mt-1">
+            <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+              {t.reportParticipatingWorkers}
+            </h2>
+            <p className="text-sm font-semibold text-slate-800 dark:text-blue-100 mt-1">
               {reportData.workers.length > 0 ? reportData.workers.join(' · ') : '-'}
             </p>
           </div>
-          <div className="border-t border-slate-100 pt-4 space-y-2">
-            <h2 className="text-base font-bold text-slate-900">{t.reportCompletedWork}</h2>
+          <div className="border-t border-blue-100 dark:border-blue-900 pt-4 space-y-2">
+            <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+              {t.reportCompletedWork}
+            </h2>
             {reportData.completedWork.length === 0 ? (
-              <p className="text-xs text-slate-500">{t.noInterventionsYet}</p>
+              <p className="text-xs font-semibold text-slate-600 dark:text-blue-200">
+                {t.noInterventionsYet}
+              </p>
             ) : (
-              <ul className="divide-y divide-slate-100 text-sm">
+              <ul className="divide-y divide-blue-100 dark:divide-blue-900 text-sm">
                 {reportData.completedWork.map((item) => (
                   <li key={item.id} className="py-2.5 flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-slate-900">{item.equipmentName}</p>
-                      <p className="text-xs text-slate-600">{item.problem}</p>
+                      <p className="font-extrabold text-slate-950 dark:text-white">
+                        {item.equipmentName}
+                      </p>
+                      <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                        {item.problem}
+                      </p>
                     </div>
-                    <span className="text-xs font-mono-tabular text-slate-500 shrink-0">
+                    <span className="text-xs font-mono-tabular font-bold text-blue-700 dark:text-blue-300 shrink-0">
                       {item.workerNames.join(', ')}
                     </span>
                   </li>
@@ -231,26 +255,32 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </section>
 
         {/* Measurements Table */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">{t.reportMeasurements}</h2>
+        <section className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-5 space-y-3">
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+            {t.reportMeasurements}
+          </h2>
           {reportData.measurementsList.length === 0 ? (
-            <p className="text-xs text-slate-500">-</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-blue-200">-</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 text-start">
-                    <th className="py-2 text-start">{t.fieldEquipment}</th>
-                    <th className="py-2 text-start">{t.measurementLabel}</th>
-                    <th className="py-2 text-end">{t.measurementValue}</th>
+                  <tr className="border-b border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-start">
+                    <th className="py-2 text-start font-extrabold">{t.fieldEquipment}</th>
+                    <th className="py-2 text-start font-extrabold">{t.measurementLabel}</th>
+                    <th className="py-2 text-end font-extrabold">{t.measurementValue}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-blue-100 dark:divide-blue-900">
                   {reportData.measurementsList.map((m, idx) => (
                     <tr key={idx}>
-                      <td className="py-2 font-medium text-slate-900">{m.equipmentName}</td>
-                      <td className="py-2 text-slate-600">{m.label}</td>
-                      <td className="py-2 text-end font-mono-tabular font-bold text-slate-900">
+                      <td className="py-2 font-bold text-slate-950 dark:text-white">
+                        {m.equipmentName}
+                      </td>
+                      <td className="py-2 font-medium text-slate-700 dark:text-blue-100">
+                        {m.label}
+                      </td>
+                      <td className="py-2 text-end font-mono-tabular font-extrabold text-slate-950 dark:text-white">
                         {m.value} {m.unit}
                       </td>
                     </tr>
@@ -262,17 +292,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </section>
 
         {/* Open & Overdue */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">{t.reportOpenOverdue}</h2>
+        <section className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-5 space-y-3">
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+            {t.reportOpenOverdue}
+          </h2>
           {reportData.openAndOverdue.length === 0 ? (
-            <p className="text-xs text-slate-500">-</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-blue-200">-</p>
           ) : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-blue-100 dark:divide-blue-900 text-sm">
               {reportData.openAndOverdue.map((item) => (
                 <li key={item.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-slate-900 truncate">{item.equipmentName}</p>
-                    <p className="text-xs text-slate-600 truncate">{item.remainingOpen || item.problem}</p>
+                    <p className="font-extrabold text-slate-950 dark:text-white truncate">
+                      {item.equipmentName}
+                    </p>
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                      {item.remainingOpen || item.problem}
+                    </p>
                   </div>
                   <StatusLabel status={item.status} lang={lang} />
                 </li>
@@ -282,19 +318,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </section>
 
         {/* Recurring Faults */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">{t.reportRecurringFaults}</h2>
+        <section className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-5 space-y-3">
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+            {t.reportRecurringFaults}
+          </h2>
           {reportData.recurringFaults.length === 0 ? (
-            <p className="text-xs text-slate-500">-</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-blue-200">-</p>
           ) : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-blue-100 dark:divide-blue-900 text-sm">
               {reportData.recurringFaults.map((rf) => (
                 <li key={rf.equipmentName} className="py-2.5 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">{rf.equipmentName}</span>
-                    <span className="font-mono-tabular font-bold text-red-700">{rf.count}x</span>
+                    <span className="font-extrabold text-slate-950 dark:text-white">
+                      {rf.equipmentName}
+                    </span>
+                    <span className="font-mono-tabular font-extrabold text-red-600 dark:text-red-400">
+                      {rf.count}x
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-600">{rf.samples.join(' · ')}</p>
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                    {rf.samples.join(' · ')}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -303,19 +347,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Backup Export & Restore */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 no-print">
+      <section className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-5 space-y-4 no-print">
         <div>
-          <h2 className="text-base font-bold text-slate-900">{t.backupTitle}</h2>
-          <p className="text-xs text-slate-600 mt-0.5">{t.backupNotice}</p>
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">
+            {t.backupTitle}
+          </h2>
+          <p className="text-xs font-medium text-slate-700 dark:text-blue-200 mt-0.5">
+            {t.backupNotice}
+          </p>
         </div>
 
         {restoreMessage && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-bold">
             {restoreMessage}
           </div>
         )}
         {restoreError && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-bold">
             {restoreError}
           </div>
         )}
@@ -324,16 +372,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={handleExportBackup}
-            className="min-h-[48px] px-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800"
+            className="min-h-[48px] px-5 inline-flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-sm font-extrabold"
           >
             <Download className="w-4 h-4" />
             <span>{t.backupExport}</span>
           </button>
 
-          <label className="min-h-[48px] px-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-bold hover:bg-slate-50 cursor-pointer">
-            <Upload className="w-4 h-4" />
+          <label className="min-h-[48px] px-5 inline-flex items-center gap-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#071121] text-slate-950 dark:text-white text-sm font-extrabold hover:bg-blue-50 dark:hover:bg-blue-950 cursor-pointer">
+            <Upload className="w-4 h-4 text-blue-700 dark:text-blue-300" />
             <span>{t.backupImport}</span>
-            <input type="file" accept="application/json" onChange={handleImportBackup} className="hidden" />
+            <input
+              type="file"
+              accept="application/json"
+              onChange={handleImportBackup}
+              className="hidden"
+            />
           </label>
         </div>
       </section>

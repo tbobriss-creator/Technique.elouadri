@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertOctagon,
   BarChart3,
   Bell,
+  Bot,
   CheckSquare,
   Cpu,
+  DoorOpen,
   PlusCircle,
   Users,
   Wrench,
@@ -14,6 +16,7 @@ import {
   AppAlert,
   Intervention,
   Language,
+  RoomRecord,
   TaskItem,
   TeamRosterMember,
 } from '../types/models';
@@ -27,6 +30,7 @@ import { PriorityLabel, StatusLabel } from './StatusBadge';
 
 export type ManagerSection =
   | 'home'
+  | 'rooms'
   | 'interventions'
   | 'tasks'
   | 'equipment'
@@ -36,6 +40,7 @@ export type ManagerSection =
 
 interface ManagerDashboardProps {
   lang: Language;
+  rooms: RoomRecord[];
   interventions: Intervention[];
   tasks: TaskItem[];
   rosterList: TeamRosterMember[];
@@ -46,6 +51,7 @@ interface ManagerDashboardProps {
 
 export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
   lang,
+  rooms,
   interventions,
   tasks,
   rosterList,
@@ -54,6 +60,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
   onSelectIntervention,
 }) => {
   const t = getT(lang);
+  const [activeTab, setActiveTab] = useState<'priority' | 'alerts' | 'workers'>('priority');
 
   const stats = useMemo(() => {
     const newCount = interventions.filter((i) => i.status === 'new').length;
@@ -64,8 +71,11 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
     const compressorCount = interventions.filter(
       (i) => i.status !== 'completed' && isCompressorIssue(i.equipmentType, i.problem)
     ).length;
-    return { newCount, openCount, overdueCount, compressorCount };
-  }, [interventions]);
+    const brokenRoomsCount = rooms.filter(
+      (r) => r.status !== 'operational' || r.equipment.some((e) => e.status !== 'working')
+    ).length;
+    return { newCount, openCount, overdueCount, compressorCount, brokenRoomsCount };
+  }, [interventions, rooms]);
 
   const alerts: AppAlert[] = useMemo(
     () => buildManagerAlerts(interventions, lang).slice(0, 8),
@@ -73,7 +83,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
   );
 
   const priorityQueue = useMemo(
-    () => sortByOperationalPriority(interventions.filter((i) => i.status !== 'completed')).slice(0, 8),
+    () => sortByOperationalPriority(interventions.filter((i) => i.status !== 'completed')).slice(0, 6),
     [interventions]
   );
 
@@ -87,166 +97,256 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
     });
   }, [rosterList, tasks]);
 
-  const shortcuts = [
+  const compactBarActions = [
     {
       id: 'new_int',
       label: t.shortcutLogIntervention,
       icon: PlusCircle,
-      accent: 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800',
+      primary: true,
       onClick: onNewIntervention,
     },
     {
-      id: 'assign_task',
-      label: t.shortcutAssignTask,
-      icon: CheckSquare,
-      accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-      onClick: () => onNavigate('tasks'),
-    },
-    {
-      id: 'team',
-      label: t.shortcutTeam,
-      icon: Users,
-      accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
-      onClick: () => onNavigate('team'),
+      id: 'rooms',
+      label: `${t.navRooms} (${rooms.length})`,
+      icon: DoorOpen,
+      primary: false,
+      onClick: () => onNavigate('rooms'),
     },
     {
       id: 'equipment',
       label: t.shortcutEquipment,
       icon: Cpu,
-      accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
+      primary: false,
       onClick: () => onNavigate('equipment'),
     },
     {
       id: 'open_int',
       label: `${t.shortcutOpenInterventions} (${stats.openCount})`,
       icon: Wrench,
-      accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
+      primary: false,
       onClick: () => onNavigate('interventions', 'open'),
+    },
+    {
+      id: 'assign_task',
+      label: t.shortcutAssignTask,
+      icon: CheckSquare,
+      primary: false,
+      onClick: () => onNavigate('tasks'),
+    },
+    {
+      id: 'team',
+      label: t.shortcutTeam,
+      icon: Users,
+      primary: false,
+      onClick: () => onNavigate('team'),
     },
     {
       id: 'reports',
       label: t.shortcutReports,
       icon: BarChart3,
-      accent: 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50',
+      primary: false,
       onClick: () => onNavigate('reports'),
+    },
+    {
+      id: 'ai',
+      label: t.navAI,
+      icon: Bot,
+      primary: false,
+      onClick: () => onNavigate('ai'),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* 6 Manager Shortcuts */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {shortcuts.map((sc) => {
+    <div className="space-y-4">
+      {/* Compact Slim Top Shortcut Bar */}
+      <section className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {compactBarActions.map((sc) => {
           const Icon = sc.icon;
           return (
             <button
               key={sc.id}
               type="button"
               onClick={sc.onClick}
-              className={`min-h-[84px] p-4 rounded-2xl border flex flex-col items-start justify-between gap-2 text-start transition-colors ${sc.accent}`}
+              className={`min-h-[38px] px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                sc.primary
+                  ? 'bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white border-blue-700 dark:border-blue-500'
+                  : 'bg-white hover:bg-blue-50 dark:bg-[#0e1b33] dark:hover:bg-blue-950 text-slate-950 dark:text-white border-blue-200 dark:border-blue-800'
+              }`}
             >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-bold leading-snug">{sc.label}</span>
+              <Icon
+                className={`w-4 h-4 shrink-0 ${
+                  sc.primary ? 'text-white' : 'text-blue-700 dark:text-blue-300'
+                }`}
+              />
+              <span>{sc.label}</span>
             </button>
           );
         })}
       </section>
 
-      {/* KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.dashboardNew}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-slate-900 mt-1">{stats.newCount}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.dashboardOpen}</p>
-          <p className="text-2xl font-bold font-mono-tabular text-sky-700 mt-1">{stats.openCount}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.dashboardOverdue}</p>
-          <p className={`text-2xl font-bold font-mono-tabular mt-1 ${stats.overdueCount > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+      {/* Compact KPI Strip */}
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button
+          type="button"
+          onClick={() => onNavigate('rooms')}
+          className="text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
+        >
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.navRooms}</p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-blue-700 dark:text-blue-300 mt-0.5">
+            {rooms.length}
+            {stats.brokenRoomsCount > 0 && (
+              <span className="text-sm text-red-600 dark:text-red-400 ms-2">
+                ({stats.brokenRoomsCount} !)
+              </span>
+            )}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('interventions', 'open')}
+          className="text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
+        >
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.dashboardOpen}</p>
+          <p className="text-2xl font-extrabold font-mono-tabular text-blue-700 dark:text-blue-300 mt-0.5">
+            {stats.openCount}
+          </p>
+        </button>
+
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.dashboardOverdue}</p>
+          <p
+            className={`text-2xl font-extrabold font-mono-tabular mt-0.5 ${
+              stats.overdueCount > 0
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-slate-950 dark:text-white'
+            }`}
+          >
             {stats.overdueCount}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-slate-500">{t.dashboardCompressor}</p>
-          <p className={`text-2xl font-bold font-mono-tabular mt-1 ${stats.compressorCount > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+
+        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
+          <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
+            {t.dashboardCompressor}
+          </p>
+          <p
+            className={`text-2xl font-extrabold font-mono-tabular mt-0.5 ${
+              stats.compressorCount > 0
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-slate-950 dark:text-white'
+            }`}
+          >
             {stats.compressorCount}
           </p>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Priority Queue */}
-        <section className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <AlertOctagon className="w-5 h-5 text-red-700" />
-              <span>{t.priorityQueueTitle}</span>
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('interventions', 'all')}
-              className="text-xs font-semibold text-sky-700 hover:underline min-h-[36px] px-2"
-            >
-              {t.filterAll}
-            </button>
-          </div>
+      {/* Tabbed Workspace */}
+      <section className="space-y-3">
+        <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto sm:inline-grid bg-blue-50 dark:bg-[#0e1b33] p-1 rounded-2xl border border-blue-200 dark:border-blue-800">
+          <button
+            type="button"
+            onClick={() => setActiveTab('priority')}
+            className={`min-h-[42px] px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-1.5 ${
+              activeTab === 'priority'
+                ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                : 'text-slate-900 dark:text-blue-100 hover:bg-white dark:hover:bg-blue-950'
+            }`}
+          >
+            <AlertOctagon className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.dashboardTabPriority}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('alerts')}
+            className={`min-h-[42px] px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-1.5 ${
+              activeTab === 'alerts'
+                ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                : 'text-slate-900 dark:text-blue-100 hover:bg-white dark:hover:bg-blue-950'
+            }`}
+          >
+            <Bell className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {t.dashboardTabAlerts} ({alerts.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('workers')}
+            className={`min-h-[42px] px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-1.5 ${
+              activeTab === 'workers'
+                ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                : 'text-slate-900 dark:text-blue-100 hover:bg-white dark:hover:bg-blue-950'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.dashboardTabWorkers}</span>
+          </button>
+        </div>
 
-          {priorityQueue.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-white border border-slate-200 text-sm text-slate-500">
-              {t.noInterventionsYet}
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {priorityQueue.map((item) => {
-                const overdue = isOverdueMoreThan3Days(item.occurredAt, item.status);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectIntervention(item)}
-                    className="w-full text-start bg-white border border-slate-200 rounded-2xl p-4 hover:border-slate-300 transition-colors space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PriorityLabel priority={item.priority} lang={lang} />
-                      <div className="flex items-center gap-2">
-                        {overdue && (
-                          <span className="text-xs font-bold text-red-700">{t.alertOverdue3d}</span>
-                        )}
-                        <StatusLabel status={item.status} lang={lang} />
+        {/* Tab 1: Priority Queue */}
+        {activeTab === 'priority' && (
+          <div className="space-y-2.5">
+            {priorityQueue.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
+                {t.noInterventionsYet}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {priorityQueue.map((item) => {
+                  const overdue = isOverdueMoreThan3Days(item.occurredAt, item.status);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectIntervention(item)}
+                      className="w-full text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4 hover:border-blue-500 transition-colors space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <PriorityLabel priority={item.priority} lang={lang} />
+                        <div className="flex items-center gap-2">
+                          {overdue && (
+                            <span className="text-xs font-extrabold text-red-600 dark:text-red-400">
+                              {t.alertOverdue3d}
+                            </span>
+                          )}
+                          <StatusLabel status={item.status} lang={lang} />
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-base font-bold text-slate-900">{item.equipmentName}</h3>
-                      <span className="text-xs font-mono-tabular text-slate-500">
-                        {new Date(item.occurredAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'ar-MA')}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-700 line-clamp-2">{item.problem}</p>
-                    <p className="text-xs text-slate-500">
-                      {item.location} · {item.workerNames.join(', ')}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="text-base font-extrabold text-slate-950 dark:text-white truncate">
+                          {item.equipmentName}
+                        </h3>
+                        <span className="text-xs font-mono-tabular font-bold text-blue-700 dark:text-blue-300 shrink-0">
+                          {new Date(item.occurredAt).toLocaleDateString(
+                            lang === 'fr' ? 'fr-FR' : 'ar-MA'
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
+                        {item.problem}
+                      </p>
+                      <p className="text-xs font-bold text-slate-600 dark:text-blue-200">
+                        {item.location} · {item.workerNames.join(', ')}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* Alerts & Tasks by Worker */}
-        <aside className="space-y-6">
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Bell className="w-5 h-5 text-amber-600" />
-              <span>{t.alertsTitle}</span>
-            </h2>
+        {/* Tab 2: Alerts */}
+        {activeTab === 'alerts' && (
+          <div>
             {alerts.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-500">
+              <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
                 {t.noAlerts}
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
+              <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
                 {alerts.map((alert) => {
                   const target = interventions.find((i) => i.id === alert.interventionId);
                   return (
@@ -254,48 +354,52 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
                       key={alert.id}
                       type="button"
                       onClick={() => target && onSelectIntervention(target)}
-                      className="w-full text-start p-3.5 hover:bg-slate-50 transition-colors space-y-0.5"
+                      className="w-full text-start p-4 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors space-y-1"
                     >
                       <p
-                        className={`text-xs font-bold ${
+                        className={`text-sm font-extrabold ${
                           alert.severity === 'critical'
-                            ? 'text-red-700'
+                            ? 'text-red-600 dark:text-red-400'
                             : alert.severity === 'warning'
-                            ? 'text-amber-700'
-                            : 'text-sky-700'
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-blue-700 dark:text-blue-300'
                         }`}
                       >
                         {alert.title}
                       </p>
-                      <p className="text-xs text-slate-600 line-clamp-2">{alert.detail}</p>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
+                        {alert.detail}
+                      </p>
                     </button>
                   );
                 })}
               </div>
             )}
           </div>
+        )}
 
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">{t.tasksByWorker}</h2>
-            <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
-              {tasksByWorker.map(({ worker, tasks: wt }) => (
-                <div key={worker.id} className="p-3.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 truncate">{worker.name}</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {worker.role === 'manager' ? t.roleManager : t.roleWorker}
-                      {worker.specialty ? ` · ${worker.specialty}` : ''}
-                    </p>
-                  </div>
-                  <span className="font-mono-tabular text-sm font-bold text-slate-900 shrink-0">
-                    {wt.length}
-                  </span>
+        {/* Tab 3: Tasks by Worker */}
+        {activeTab === 'workers' && (
+          <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
+            {tasksByWorker.map(({ worker, tasks: wt }) => (
+              <div key={worker.id} className="p-4 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-base font-extrabold text-slate-950 dark:text-white truncate">
+                    {worker.name}
+                  </p>
+                  <p className="text-xs font-bold text-slate-600 dark:text-blue-200 truncate">
+                    {worker.role === 'manager' ? t.roleManager : t.roleWorker}
+                    {worker.specialty ? ` · ${worker.specialty}` : ''}
+                  </p>
                 </div>
-              ))}
-            </div>
+                <span className="font-mono-tabular text-lg font-extrabold text-blue-700 dark:text-blue-300 shrink-0">
+                  {wt.length}
+                </span>
+              </div>
+            ))}
           </div>
-        </aside>
-      </div>
+        )}
+      </section>
     </div>
   );
 };

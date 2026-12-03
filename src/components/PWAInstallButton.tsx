@@ -1,72 +1,149 @@
 import React, { useState } from 'react';
-import { Download, X } from 'lucide-react';
+import { CheckCircle2, Download, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Language } from '../types/models';
 import { getT } from '../i18n/translations';
 
-export const PWAInstallButton: React.FC<{ lang: Language }> = ({ lang }) => {
+interface PWAInstallModalProps {
+  lang: Language;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({ lang, isOpen, onClose }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
   const t = getT(lang);
 
-  if (isInstalled) return null;
+  if (!isOpen) return null;
 
-  if (isInstallable) {
-    return (
-      <button
-        type="button"
-        onClick={install}
-        className="min-h-[40px] inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0"
-      >
-        <Download className="w-4 h-4" />
-        <span>{t.installApp}</span>
-      </button>
-    );
-  }
+  const isAndroid =
+    typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '');
 
-  if (isIOS) {
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => setShowIOSGuide(true)}
-          className="min-h-[40px] inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Download className="w-4 h-4" />
-          <span>{t.installApp}</span>
-        </button>
+  const handleInstallNow = async () => {
+    const accepted = await install();
+    if (accepted) {
+      onClose();
+    }
+  };
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900">{t.installApp} (iPhone / iPad)</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowIOSGuide(false)}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-sm text-slate-700 leading-relaxed">
-                {lang === 'fr'
-                  ? '1. Appuyez sur le bouton Partager dans Safari. 2. Sélectionnez "Sur l’écran d’accueil".'
-                  : '1. اضغط على زر المشاركة في متصفح Safari. 2. اختر "إضافة إلى الشاشة الرئيسية".'}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full min-h-[44px] rounded-xl bg-slate-900 text-white text-sm font-semibold"
-              >
-                {t.close}
-              </button>
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs sm:p-4">
+      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 p-6 space-y-4 shadow-xl">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-950 dark:text-white">
+              {t.installModalTitle}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 dark:text-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/50"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {isInstalled ? (
+          <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center gap-3">
+            <CheckCircle2 className="w-6 h-6 text-blue-700 dark:text-blue-300 shrink-0" />
+            <p className="text-sm font-bold text-slate-950 dark:text-white">
+              {t.installAlreadyInstalled}
+            </p>
+          </div>
+        ) : isInstallable ? (
+          <div className="space-y-4">
+            <p className="text-sm font-semibold text-slate-800 dark:text-blue-100 leading-relaxed">
+              {t.installReadyHint}
+            </p>
+            <button
+              type="button"
+              onClick={handleInstallNow}
+              className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-base font-extrabold transition-colors"
+            >
+              <Download className="w-5 h-5" />
+              <span>{t.installApp}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 space-y-2.5 text-sm font-semibold text-slate-900 dark:text-white leading-relaxed">
+              {isIOS ? (
+                <p>{t.installManualIOS}</p>
+              ) : isAndroid ? (
+                <p>{t.installManualAndroid}</p>
+              ) : (
+                <>
+                  <p>{t.installManualDesktop}</p>
+                  <p className="text-xs font-medium text-slate-700 dark:text-blue-200 border-t border-blue-200 dark:border-blue-800 pt-2">
+                    {t.installManualAndroid}
+                  </p>
+                  <p className="text-xs font-medium text-slate-700 dark:text-blue-200">
+                    {t.installManualIOS}
+                  </p>
+                </>
+              )}
             </div>
           </div>
         )}
-      </>
-    );
-  }
 
-  return null;
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[48px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-blue-950/40 text-slate-950 dark:text-white text-sm font-bold hover:bg-blue-50 dark:hover:bg-blue-900/40"
+        >
+          {t.close}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+interface PWAInstallButtonProps {
+  lang: Language;
+  compact?: boolean;
+  onTrigger?: () => void;
+}
+
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  lang,
+  compact = false,
+  onTrigger,
+}) => {
+  const { isInstallable, install } = usePWAInstall();
+  const [showGuide, setShowGuide] = useState(false);
+  const t = getT(lang);
+
+  const handleClick = async () => {
+    if (isInstallable) {
+      const ok = await install();
+      if (ok) return;
+    }
+    if (onTrigger) {
+      onTrigger();
+    } else {
+      setShowGuide(true);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleClick}
+        className="min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0"
+      >
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span className={compact ? 'hidden sm:inline' : ''}>{t.installApp}</span>
+        {compact && <span className="sm:hidden">{t.installAppShort}</span>}
+      </button>
+
+      {!onTrigger && (
+        <PWAInstallModal lang={lang} isOpen={showGuide} onClose={() => setShowGuide(false)} />
+      )}
+    </>
+  );
 };
