@@ -1,0 +1,6 @@
+{
+  "name": "FroidOps — تتبع خدمة التبريد الصناعي",
+  "description": "تطبيق ميداني لفريق التبريد الصناعي لتسجيل التدخلات والمهام، تتبع المعدات والأعطاب الحرجة، والتقارير اليومية والأسبوعية.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

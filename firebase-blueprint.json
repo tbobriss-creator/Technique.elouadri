@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "TeamAccessConfig": {
+      "title": "TeamAccessConfig",
+      "description": "Shared access allowlist and AI feature flag managed exclusively by the Manager.",
+      "type": "object",
+      "properties": {
+        "managerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Verified Gmail address of the active Manager."
+        },
+        "allowedEmails": {
+          "type": "array",
+          "description": "List of verified team member emails allowed to access operational collections (max 15)."
+        },
+        "aiEnabled": {
+          "type": "boolean",
+          "description": "Whether Gemini AI photo/audio summarization is enabled."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["managerEmail", "allowedEmails", "aiEnabled", "updatedBy", "updatedAt"]
+    },
+    "TeamAccount": {
+      "title": "TeamAccount",
+      "description": "Private team member account record containing PII (email, phone), strictly isolated to Manager or owner.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "managerEmail": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "specialty": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["manager", "worker"] },
+        "active": { "type": "boolean" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "managerEmail", "phone", "specialty", "role", "active", "uid", "createdAt", "updatedAt"]
+    },
+    "TeamRosterMember": {
+      "title": "TeamRosterMember",
+      "description": "Operational non-PII team member directory used for selecting workers on interventions and tasks.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["manager", "worker"] },
+        "specialty": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "specialty", "active", "allowedEmails", "createdAt", "updatedAt"]
+    },
+    "Equipment": {
+      "title": "Equipment",
+      "description": "Industrial refrigeration equipment unit managed by the Manager.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": {
+          "type": "string",
+          "enum": ["compresseur", "evaporateur", "condenseur", "chambre_froide", "centrale", "armoire_electrique", "detendeur", "autre"]
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "location", "type", "notes", "allowedEmails", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Maintenance or inspection task assigned by the Manager to a worker.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 120 },
+        "equipmentType": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 120 },
+        "assignedMemberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "assignedMemberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["critical_compressor", "high_safety", "high_service", "normal"] },
+        "status": { "type": "string", "enum": ["new", "in_progress", "needs_review", "completed", "open"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "description", "equipmentId", "equipmentName", "equipmentType",
+        "location", "assignedMemberId", "assignedMemberName", "priority", "status",
+        "dueDate", "createdByUid", "createdByName", "allowedEmails", "createdAt", "updatedAt"
+      ]
+    },
+    "Intervention": {
+      "title": "Intervention",
+      "description": "Field intervention log recorded by workers or Manager with measurements, parts, media, and audit trail.",
+      "type": "object",
+      "properties": {
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "equipmentCode": { "type": "string", "maxLength": 60 },
+        "equipmentType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "workerIds": { "type": "array" },
+        "workerNames": { "type": "array" },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "problem": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "priority": { "type": "string", "enum": ["critical_compressor", "high_safety", "high_service", "normal"] },
+        "safetyRisk": { "type": "boolean" },
+        "serviceImpact": { "type": "string", "enum": ["stopped", "degraded", "normal"] },
+        "measurements": { "type": "array" },
+        "checksAndWork": { "type": "string", "maxLength": 3000 },
+        "spareParts": { "type": "array" },
+        "photos": { "type": "array" },
+        "audioRecording": { "type": "string", "maxLength": 220000 },
+        "aiMediaSummaryText": { "type": "string", "maxLength": 2500 },
+        "result": { "type": "string", "maxLength": 1500 },
+        "returnedToService": { "type": "string", "enum": ["yes", "no", "partial", "unknown"] },
+        "remainingOpen": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "in_progress", "needs_review", "completed", "open"] },
+        "occurredAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "managerComment": { "type": "string", "maxLength": 1000 },
+        "returnedToWorker": { "type": "boolean" },
+        "closedByName": { "type": "string", "maxLength": 80 },
+        "auditLog": { "type": "array" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "equipmentId", "equipmentName", "equipmentCode", "equipmentType", "location",
+        "workerIds", "workerNames", "taskId", "problem", "priority", "safetyRisk",
+        "serviceImpact", "measurements", "checksAndWork", "spareParts", "photos",
+        "audioRecording", "aiMediaSummaryText", "result", "returnedToService",
+        "remainingOpen", "status", "occurredAt", "managerComment", "returnedToWorker",
+        "closedByName", "auditLog", "createdByUid", "createdByName", "allowedEmails",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ManagerSettings": {
+      "title": "ManagerSettings",
+      "description": "Manager-only settings including AI usage disclosure acknowledgment and CAREL readiness configuration.",
+      "type": "object",
+      "properties": {
+        "managerEmail": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "aiEnabled": { "type": "boolean" },
+        "aiTermsAcknowledged": { "type": "boolean" },
+        "carelPlannedHost": { "type": "string", "maxLength": 120 },
+        "carelIntegrationStage": { "type": "string", "enum": ["not_connected_phase_2"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["managerEmail", "aiEnabled", "aiTermsAcknowledged", "carelPlannedHost", "carelIntegrationStage", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/team_config/{configId}": {
+      "schema": { "$ref": "#/entities/TeamAccessConfig" },
+      "description": "Shared access allowlist document (configId = 'access')."
+    },
+    "/team_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/TeamAccount" },
+      "description": "Private team account records with PII isolated to Manager and account owner."
+    },
+    "/team_roster/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamRosterMember" },
+      "description": "Operational non-PII worker directory."
+    },
+    "/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/Equipment" },
+      "description": "Industrial refrigeration equipment registry."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Assigned maintenance tasks."
+    },
+    "/interventions/{interventionId}": {
+      "schema": { "$ref": "#/entities/Intervention" },
+      "description": "Field intervention records."
+    },
+    "/manager_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ManagerSettings" },
+      "description": "Manager-only configuration (CAREL readiness and AI settings)."
+    }
+  }
+}

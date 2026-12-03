@@ -1,0 +1,387 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 150;
+    }
+
+    function isManager() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/team_config/access)
+        && 'managerEmail' in get(/databases/$(database)/documents/team_config/access).data
+        && get(/databases/$(database)/documents/team_config/access).data.managerEmail == request.auth.token.email;
+    }
+
+    function isActiveTeamMember() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/team_config/access)
+        && get(/databases/$(database)/documents/team_config/access).data.allowedEmails is list
+        && request.auth.token.email in get(/databases/$(database)/documents/team_config/access).data.allowedEmails;
+    }
+
+    function isAllowedEmailsList(arr) {
+      return arr is list
+        && arr.size() <= 15
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 150));
+    }
+
+    function isValidPhotosList(arr) {
+      return arr is list
+        && arr.size() <= 3
+        && (arr.size() < 1 || (arr[0] is string && arr[0].size() <= 220000))
+        && (arr.size() < 2 || (arr[1] is string && arr[1].size() <= 220000))
+        && (arr.size() < 3 || (arr[2] is string && arr[2].size() <= 220000));
+    }
+
+    function isValidTeamAccessConfig(data) {
+      return data.keys().hasAll(['managerEmail', 'allowedEmails', 'aiEnabled', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['managerEmail', 'allowedEmails', 'aiEnabled', 'updatedBy', 'updatedAt'])
+        && data.managerEmail is string && data.managerEmail.size() >= 3 && data.managerEmail.size() <= 150
+        && isAllowedEmailsList(data.allowedEmails)
+        && data.aiEnabled is bool
+        && data.updatedBy is string && data.updatedBy.size() <= 150
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamAccount(data) {
+      return data.keys().hasAll(['name', 'email', 'managerEmail', 'phone', 'specialty', 'role', 'active', 'uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'managerEmail', 'phone', 'specialty', 'role', 'active', 'uid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.managerEmail is string && data.managerEmail.size() >= 3 && data.managerEmail.size() <= 150
+        && data.phone is string && data.phone.size() <= 40
+        && data.specialty is string && data.specialty.size() <= 80
+        && data.role in ['manager', 'worker']
+        && data.active is bool
+        && data.uid is string && data.uid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamRosterMember(data) {
+      return data.keys().hasAll(['name', 'role', 'specialty', 'active', 'allowedEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'role', 'specialty', 'active', 'allowedEmails', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role in ['manager', 'worker']
+        && data.specialty is string && data.specialty.size() <= 80
+        && data.active is bool
+        && isAllowedEmailsList(data.allowedEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEquipment(data) {
+      return data.keys().hasAll(['name', 'code', 'location', 'type', 'notes', 'allowedEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'location', 'type', 'notes', 'allowedEmails', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 60
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 120
+        && data.type in ['compresseur', 'evaporateur', 'condenseur', 'chambre_froide', 'centrale', 'armoire_electrique', 'detendeur', 'autre']
+        && data.notes is string && data.notes.size() <= 500
+        && isAllowedEmailsList(data.allowedEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'equipmentId', 'equipmentName', 'equipmentType',
+          'location', 'assignedMemberId', 'assignedMemberName', 'priority', 'status',
+          'dueDate', 'createdByUid', 'createdByName', 'allowedEmails', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'equipmentId', 'equipmentName', 'equipmentType',
+          'location', 'assignedMemberId', 'assignedMemberName', 'priority', 'status',
+          'dueDate', 'createdByUid', 'createdByName', 'allowedEmails', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 2000
+        && data.equipmentId is string && data.equipmentId.size() <= 128
+        && data.equipmentName is string && data.equipmentName.size() <= 120
+        && data.equipmentType is string && data.equipmentType.size() <= 40
+        && data.location is string && data.location.size() <= 120
+        && data.assignedMemberId is string && data.assignedMemberId.size() >= 1 && data.assignedMemberId.size() <= 128
+        && data.assignedMemberName is string && data.assignedMemberName.size() >= 1 && data.assignedMemberName.size() <= 80
+        && data.priority in ['critical_compressor', 'high_safety', 'high_service', 'normal']
+        && data.status in ['new', 'in_progress', 'needs_review', 'completed', 'open']
+        && data.dueDate is string && data.dueDate.size() <= 40
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80
+        && isAllowedEmailsList(data.allowedEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIntervention(data) {
+      return data.keys().hasAll([
+          'equipmentId', 'equipmentName', 'equipmentCode', 'equipmentType', 'location',
+          'workerIds', 'workerNames', 'taskId', 'problem', 'priority', 'safetyRisk',
+          'serviceImpact', 'measurements', 'checksAndWork', 'spareParts', 'photos',
+          'audioRecording', 'aiMediaSummaryText', 'result', 'returnedToService',
+          'remainingOpen', 'status', 'occurredAt', 'managerComment', 'returnedToWorker',
+          'closedByName', 'auditLog', 'createdByUid', 'createdByName', 'allowedEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'equipmentId', 'equipmentName', 'equipmentCode', 'equipmentType', 'location',
+          'workerIds', 'workerNames', 'taskId', 'problem', 'priority', 'safetyRisk',
+          'serviceImpact', 'measurements', 'checksAndWork', 'spareParts', 'photos',
+          'audioRecording', 'aiMediaSummaryText', 'result', 'returnedToService',
+          'remainingOpen', 'status', 'occurredAt', 'managerComment', 'returnedToWorker',
+          'closedByName', 'auditLog', 'createdByUid', 'createdByName', 'allowedEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.equipmentId is string && data.equipmentId.size() <= 128
+        && data.equipmentName is string && data.equipmentName.size() >= 1 && data.equipmentName.size() <= 120
+        && data.equipmentCode is string && data.equipmentCode.size() <= 60
+        && data.equipmentType is string && data.equipmentType.size() >= 1 && data.equipmentType.size() <= 40
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 120
+        && data.workerIds is list && data.workerIds.size() >= 1 && data.workerIds.size() <= 10 && data.workerIds[0] is string
+        && data.workerNames is list && data.workerNames.size() >= 1 && data.workerNames.size() <= 10 && data.workerNames[0] is string
+        && data.taskId is string && data.taskId.size() <= 128
+        && data.problem is string && data.problem.size() >= 1 && data.problem.size() <= 1500
+        && data.priority in ['critical_compressor', 'high_safety', 'high_service', 'normal']
+        && data.safetyRisk is bool
+        && data.serviceImpact in ['stopped', 'degraded', 'normal']
+        && data.measurements is list && data.measurements.size() <= 20 && (data.measurements.size() == 0 || data.measurements[0] is map)
+        && data.checksAndWork is string && data.checksAndWork.size() <= 3000
+        && data.spareParts is list && data.spareParts.size() <= 20 && (data.spareParts.size() == 0 || data.spareParts[0] is map)
+        && isValidPhotosList(data.photos)
+        && data.audioRecording is string && data.audioRecording.size() <= 220000
+        && data.aiMediaSummaryText is string && data.aiMediaSummaryText.size() <= 2500
+        && data.result is string && data.result.size() <= 1500
+        && data.returnedToService in ['yes', 'no', 'partial', 'unknown']
+        && data.remainingOpen is string && data.remainingOpen.size() <= 1500
+        && data.status in ['new', 'in_progress', 'needs_review', 'completed', 'open']
+        && data.occurredAt is string && data.occurredAt.size() >= 1 && data.occurredAt.size() <= 40
+        && data.managerComment is string && data.managerComment.size() <= 1000
+        && data.returnedToWorker is bool
+        && data.closedByName is string && data.closedByName.size() <= 80
+        && data.auditLog is list && data.auditLog.size() <= 50 && (data.auditLog.size() == 0 || data.auditLog[0] is map)
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80
+        && isAllowedEmailsList(data.allowedEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidManagerSettings(data) {
+      return data.keys().hasAll(['managerEmail', 'aiEnabled', 'aiTermsAcknowledged', 'carelPlannedHost', 'carelIntegrationStage', 'updatedAt'])
+        && data.keys().hasOnly(['managerEmail', 'aiEnabled', 'aiTermsAcknowledged', 'carelPlannedHost', 'carelIntegrationStage', 'updatedAt'])
+        && data.managerEmail is string && data.managerEmail.size() >= 3 && data.managerEmail.size() <= 150
+        && data.aiEnabled is bool
+        && data.aiTermsAcknowledged is bool
+        && data.carelPlannedHost is string && data.carelPlannedHost.size() <= 120
+        && data.carelIntegrationStage == 'not_connected_phase_2'
+        && data.updatedAt is timestamp;
+    }
+
+    // Connectivity check doc
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Shared team access allowlist (First verified user claims Manager; afterwards only Manager writes)
+    match /team_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'access' && isVerifiedUser() && (
+        resource == null
+        || !('managerEmail' in existing())
+        || existing().managerEmail == request.auth.token.email
+        || (existing().allowedEmails is list && request.auth.token.email in existing().allowedEmails)
+      );
+      allow list: if isVerifiedUser() && resource.data.managerEmail == request.auth.token.email;
+      allow create: if isValidId(configId) && configId == 'access'
+        && isVerifiedUser()
+        && !exists(/databases/$(database)/documents/team_config/access)
+        && isValidTeamAccessConfig(incoming())
+        && incoming().managerEmail == request.auth.token.email
+        && request.auth.token.email in incoming().allowedEmails
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) && configId == 'access'
+        && isVerifiedUser()
+        && isValidTeamAccessConfig(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          (
+            !('managerEmail' in existing())
+            && incoming().managerEmail == request.auth.token.email
+            && request.auth.token.email in incoming().allowedEmails
+          ) || (
+            existing().managerEmail == request.auth.token.email
+            && incoming().managerEmail in incoming().allowedEmails
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Private team accounts (PII isolated to Manager or matching email owner)
+    match /team_accounts/{accountId} {
+      allow get: if isValidId(accountId) && (
+        isManager() || (isVerifiedUser() && existing().email == request.auth.token.email)
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.email == request.auth.token.email
+        || resource.data.managerEmail == request.auth.token.email
+      );
+      allow create: if isValidId(accountId)
+        && isManager()
+        && isValidTeamAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(accountId)
+        && isValidTeamAccount(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isVerifiedUser()
+            && existing().email == request.auth.token.email
+            && existing().active == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'updatedAt'])
+            && incoming().uid == request.auth.uid
+          )
+        );
+      allow delete: if isValidId(accountId) && isManager();
+    }
+
+    // Operational non-PII team roster
+    match /team_roster/{memberId} {
+      allow get: if isValidId(memberId) && (isManager() || isActiveTeamMember());
+      allow list: if isVerifiedUser() && request.auth.token.email in resource.data.allowedEmails;
+      allow create: if isValidId(memberId)
+        && isManager()
+        && isValidTeamRosterMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isManager()
+        && isValidTeamRosterMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(memberId) && isManager();
+    }
+
+    // Equipment registry
+    match /equipment/{equipmentId} {
+      allow get: if isValidId(equipmentId) && (isManager() || isActiveTeamMember());
+      allow list: if isVerifiedUser() && request.auth.token.email in resource.data.allowedEmails;
+      allow create: if isValidId(equipmentId)
+        && isManager()
+        && isValidEquipment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(equipmentId)
+        && isManager()
+        && isValidEquipment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(equipmentId) && isManager();
+    }
+
+    // Maintenance tasks
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (isManager() || isActiveTeamMember());
+      allow list: if isVerifiedUser() && request.auth.token.email in resource.data.allowedEmails;
+      allow create: if isValidId(taskId)
+        && isManager()
+        && isValidTask(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(taskId)
+        && isValidTask(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isActiveTeamMember()
+            && existing().status != 'completed'
+            && incoming().status in ['new', 'in_progress', 'needs_review', 'open']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(taskId) && isManager();
+    }
+
+    // Field interventions
+    match /interventions/{interventionId} {
+      allow get: if isValidId(interventionId) && (isManager() || isActiveTeamMember());
+      allow list: if isVerifiedUser() && request.auth.token.email in resource.data.allowedEmails;
+      allow create: if isValidId(interventionId)
+        && isValidIntervention(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isActiveTeamMember()
+            && incoming().status in ['new', 'in_progress', 'needs_review', 'open']
+            && incoming().managerComment == ''
+            && incoming().closedByName == ''
+            && incoming().returnedToWorker == false
+            && incoming().allowedEmails == get(/databases/$(database)/documents/team_config/access).data.allowedEmails
+          )
+        );
+      allow update: if isValidId(interventionId)
+        && isValidIntervention(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isActiveTeamMember()
+            && existing().status != 'completed'
+            && incoming().status in ['new', 'in_progress', 'needs_review', 'open']
+            && incoming().occurredAt == existing().occurredAt
+            && incoming().managerComment == existing().managerComment
+            && incoming().closedByName == existing().closedByName
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'equipmentId', 'equipmentName', 'equipmentCode', 'equipmentType', 'location',
+              'workerIds', 'workerNames', 'problem', 'priority', 'safetyRisk', 'serviceImpact',
+              'measurements', 'checksAndWork', 'spareParts', 'photos', 'audioRecording',
+              'aiMediaSummaryText', 'result', 'returnedToService', 'remainingOpen',
+              'status', 'returnedToWorker', 'auditLog', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(interventionId) && isManager();
+    }
+
+    // Manager-only settings (CAREL readiness, AI settings)
+    match /manager_settings/{settingId} {
+      allow get: if isValidId(settingId) && isManager();
+      allow list: if isVerifiedUser() && resource.data.managerEmail == request.auth.token.email;
+      allow create, update: if isValidId(settingId)
+        && isManager()
+        && isValidManagerSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isManager();
+    }
+  }
+}
