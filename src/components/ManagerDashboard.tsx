@@ -72,9 +72,18 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
       (i) => i.status !== 'completed' && isCompressorIssue(i.equipmentType, i.problem)
     ).length;
     const brokenRoomsCount = rooms.filter(
-      (r) => r.status !== 'operational' || r.equipment.some((e) => e.status !== 'working')
+      (r) =>
+        r.status !== 'operational' ||
+        r.equipment.some((e) => e.status !== 'working') ||
+        (r.circuits || []).some((c) => c.components.some((n) => n.status !== 'working'))
     ).length;
-    return { newCount, openCount, overdueCount, compressorCount, brokenRoomsCount };
+    return {
+      newCount,
+      openCount,
+      overdueCount,
+      compressorCount,
+      brokenRoomsCount,
+    };
   }, [interventions, rooms]);
 
   const alerts: AppAlert[] = useMemo(
@@ -100,7 +109,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
   const compactBarActions = [
     {
       id: 'new_int',
-      label: t.shortcutLogIntervention,
+      label: lang === 'fr' ? 'Nouveau' : 'تدخل',
       icon: PlusCircle,
       primary: true,
       onClick: onNewIntervention,
@@ -114,42 +123,42 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
     },
     {
       id: 'equipment',
-      label: t.shortcutEquipment,
+      label: lang === 'fr' ? 'Équip.' : 'المعدات',
       icon: Cpu,
       primary: false,
       onClick: () => onNavigate('equipment'),
     },
     {
       id: 'open_int',
-      label: `${t.shortcutOpenInterventions} (${stats.openCount})`,
+      label: lang === 'fr' ? `Ouvert (${stats.openCount})` : `مفتوح (${stats.openCount})`,
       icon: Wrench,
       primary: false,
       onClick: () => onNavigate('interventions', 'open'),
     },
     {
       id: 'assign_task',
-      label: t.shortcutAssignTask,
+      label: lang === 'fr' ? 'Tâches' : 'مهمة',
       icon: CheckSquare,
       primary: false,
       onClick: () => onNavigate('tasks'),
     },
     {
       id: 'team',
-      label: t.shortcutTeam,
+      label: lang === 'fr' ? 'Équipe' : 'الفريق',
       icon: Users,
       primary: false,
       onClick: () => onNavigate('team'),
     },
     {
       id: 'reports',
-      label: t.shortcutReports,
+      label: lang === 'fr' ? 'Rapports' : 'التقارير',
       icon: BarChart3,
       primary: false,
       onClick: () => onNavigate('reports'),
     },
     {
       id: 'ai',
-      label: t.navAI,
+      label: lang === 'fr' ? 'IA/CAREL' : 'المساعد',
       icon: Bot,
       primary: false,
       onClick: () => onNavigate('ai'),
@@ -157,9 +166,9 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
-      {/* Compact Slim Top Shortcut Bar */}
-      <section className="flex items-center gap-1.5 overflow-x-auto pb-1">
+    <div className="space-y-3">
+      {/* Compact Non-Scrolling Top Shortcut Bar (4x2 Mobile, 8x1 Desktop) */}
+      <section className="grid grid-cols-4 lg:grid-cols-8 gap-1.5">
         {compactBarActions.map((sc) => {
           const Icon = sc.icon;
           return (
@@ -167,10 +176,10 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
               key={sc.id}
               type="button"
               onClick={sc.onClick}
-              className={`min-h-[38px] px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[42px] px-1.5 py-1.5 rounded-xl border flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10.5px] sm:text-xs font-extrabold text-center transition-colors ${
                 sc.primary
                   ? 'bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white border-blue-700 dark:border-blue-500'
-                  : 'bg-white hover:bg-blue-50 dark:bg-[#0e1b33] dark:hover:bg-blue-950 text-slate-950 dark:text-white border-blue-200 dark:border-blue-800'
+                  : 'bg-white/90 hover:bg-blue-50 dark:bg-[#0e1b33]/90 dark:hover:bg-blue-950 text-slate-950 dark:text-white border-blue-200 dark:border-blue-800'
               }`}
             >
               <Icon
@@ -178,7 +187,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
                   sc.primary ? 'text-white' : 'text-blue-700 dark:text-blue-300'
                 }`}
               />
-              <span>{sc.label}</span>
+              <span className="truncate max-w-full">{sc.label}</span>
             </button>
           );
         })}
@@ -189,7 +198,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('rooms')}
-          className="text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
+          className="text-start bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
         >
           <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.navRooms}</p>
           <p className="text-2xl font-extrabold font-mono-tabular text-blue-700 dark:text-blue-300 mt-0.5">
@@ -205,7 +214,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('interventions', 'open')}
-          className="text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
+          className="text-start bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 hover:border-blue-400 transition-colors"
         >
           <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.dashboardOpen}</p>
           <p className="text-2xl font-extrabold font-mono-tabular text-blue-700 dark:text-blue-300 mt-0.5">
@@ -213,7 +222,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
           </p>
         </button>
 
-        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
+        <div className="bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
           <p className="text-xs font-bold text-slate-700 dark:text-blue-200">{t.dashboardOverdue}</p>
           <p
             className={`text-2xl font-extrabold font-mono-tabular mt-0.5 ${
@@ -226,7 +235,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
+        <div className="bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5">
           <p className="text-xs font-bold text-slate-700 dark:text-blue-200">
             {t.dashboardCompressor}
           </p>
@@ -289,7 +298,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
         {activeTab === 'priority' && (
           <div className="space-y-2.5">
             {priorityQueue.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
+              <div className="p-6 rounded-2xl bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
                 {t.noInterventionsYet}
               </div>
             ) : (
@@ -301,7 +310,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectIntervention(item)}
-                      className="w-full text-start bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-4 hover:border-blue-500 transition-colors space-y-2"
+                      className="w-full text-start bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 hover:border-blue-500 transition-colors space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <PriorityLabel priority={item.priority} lang={lang} />
@@ -342,11 +351,11 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
         {activeTab === 'alerts' && (
           <div>
             {alerts.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
+              <div className="p-6 rounded-2xl bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 text-sm font-bold text-slate-700 dark:text-blue-200">
                 {t.noAlerts}
               </div>
             ) : (
-              <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
+              <div className="bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
                 {alerts.map((alert) => {
                   const target = interventions.find((i) => i.id === alert.interventionId);
                   return (
@@ -380,7 +389,7 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({
 
         {/* Tab 3: Tasks by Worker */}
         {activeTab === 'workers' && (
-          <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
+          <div className="bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 rounded-2xl divide-y divide-blue-100 dark:divide-blue-900">
             {tasksByWorker.map(({ worker, tasks: wt }) => (
               <div key={worker.id} className="p-4 flex items-center justify-between gap-2">
                 <div className="min-w-0">

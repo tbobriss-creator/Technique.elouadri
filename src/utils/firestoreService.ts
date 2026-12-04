@@ -61,11 +61,12 @@ export async function claimManagerWorkspace(uid: string, displayName: string, em
       });
     }
 
+    const MANAGER_LABEL = 'مسؤول الفريق';
     const managerAccountRef = doc(db, 'team_accounts', 'manager_primary');
     const managerAccountSnap = await getDoc(managerAccountRef);
     if (!managerAccountSnap.exists()) {
       await setDoc(managerAccountRef, {
-        name: displayName || 'الرئيس',
+        name: MANAGER_LABEL,
         email: normalizedEmail,
         managerEmail: normalizedEmail,
         phone: '',
@@ -78,9 +79,13 @@ export async function claimManagerWorkspace(uid: string, displayName: string, em
       });
     } else {
       const existingAcc = managerAccountSnap.data() as TeamAccount;
-      if (existingAcc.email !== normalizedEmail || existingAcc.managerEmail !== normalizedEmail) {
+      if (
+        existingAcc.email !== normalizedEmail ||
+        existingAcc.managerEmail !== normalizedEmail ||
+        existingAcc.name !== MANAGER_LABEL
+      ) {
         await updateDoc(managerAccountRef, {
-          name: displayName || existingAcc.name || 'الرئيس',
+          name: MANAGER_LABEL,
           email: normalizedEmail,
           managerEmail: normalizedEmail,
           uid,
@@ -98,7 +103,7 @@ export async function claimManagerWorkspace(uid: string, displayName: string, em
 
     if (!managerRosterSnap.exists()) {
       await setDoc(managerRosterRef, {
-        name: displayName || 'الرئيس',
+        name: MANAGER_LABEL,
         role: 'manager',
         specialty: 'إدارة التبريد الصناعي',
         active: true,
@@ -108,6 +113,14 @@ export async function claimManagerWorkspace(uid: string, displayName: string, em
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+    } else {
+      const existingRoster = managerRosterSnap.data() as TeamRosterMember;
+      if (existingRoster.name !== MANAGER_LABEL) {
+        await updateDoc(managerRosterRef, {
+          name: MANAGER_LABEL,
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
 
     const settingsRef = doc(db, 'manager_settings', 'default');
@@ -226,7 +239,7 @@ export async function transferManagerAccount(
         batch.update(doc(db, 'team_accounts', snap.id), {
           email: newMgr,
           managerEmail: newMgr,
-          name: newManagerName?.trim() || (snap.data() as TeamAccount).name || 'الرئيس',
+          name: newManagerName?.trim() || 'مسؤول الفريق',
           uid: '',
           updatedAt: serverTimestamp(),
         });

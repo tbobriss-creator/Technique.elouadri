@@ -7,12 +7,12 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Snowflake,
   Sun,
 } from 'lucide-react';
 import { AppTheme } from '../hooks/useTheme';
 import { Language } from '../types/models';
 import { getT } from '../i18n/translations';
+import { AppBackground } from './AppBackground';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthGateProps {
@@ -47,12 +47,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const t = getT(lang);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#071121] text-slate-950 dark:text-white flex flex-col justify-between p-4 sm:p-6 transition-colors">
-      <div className="max-w-md w-full mx-auto flex items-center justify-between gap-2 pt-2">
-        <div className="flex items-center gap-2 text-slate-950 dark:text-white font-extrabold text-lg">
-          <div className="w-9 h-9 rounded-xl bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center">
-            <Snowflake className="w-5 h-5" />
-          </div>
+    <div className="min-h-screen relative text-slate-950 dark:text-white flex flex-col justify-between p-4 sm:p-6 transition-colors">
+      <AppBackground />
+      <div className="relative z-10 max-w-md w-full mx-auto flex items-center justify-between gap-2 pt-2">
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-[#0e1b33]/90 border border-blue-200 dark:border-blue-800 text-slate-950 dark:text-white font-extrabold text-lg">
+          <img
+            src="/assets/aistudio/Compresseur_industriel_glac__en_3D_24434ba7.png"
+            alt="FroidOps"
+            className="w-9 h-9 rounded-lg object-contain bg-white border border-blue-200 dark:border-blue-700 p-0.5 shrink-0"
+          />
           <span>{t.appName}</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -61,7 +64,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             type="button"
             onClick={onToggleTheme}
             title={theme === 'dark' ? t.dayModeFull : t.nightModeFull}
-            className="min-h-[40px] px-2.5 inline-flex items-center gap-1 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#0e1b33] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950"
+            className="min-h-[40px] px-2.5 inline-flex items-center gap-1 rounded-xl border border-blue-200 dark:border-blue-700 bg-white/92 dark:bg-[#0e1b33]/92 text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950"
           >
             {theme === 'dark' ? (
               <Sun className="w-4 h-4 text-blue-300" />
@@ -72,7 +75,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           <button
             type="button"
             onClick={onToggleLang}
-            className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#0e1b33] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
+            className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-700 bg-white/92 dark:bg-[#0e1b33]/92 text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
           >
             <Globe className="w-4 h-4 text-blue-700 dark:text-blue-300" />
             <span>{t.langSwitch}</span>
@@ -80,11 +83,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         </div>
       </div>
 
-      <div className="max-w-md w-full mx-auto my-auto py-8">
-        <div className="bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs">
+      <div className="relative z-10 max-w-md w-full mx-auto my-auto py-8">
+        <div className="bg-white/92 dark:bg-[#0e1b33]/92 border border-blue-200 dark:border-blue-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-lg">
           {mode === 'loading' && (
             <div className="text-center py-8 space-y-3">
-              <Snowflake className="w-10 h-10 text-blue-700 dark:text-blue-400 mx-auto animate-spin" />
+              <img
+                src="/assets/aistudio/Compresseur_industriel_glac__en_3D_24434ba7.png"
+                alt="FroidOps"
+                className="w-16 h-16 mx-auto rounded-2xl object-contain bg-white border border-blue-200 dark:border-blue-700 p-1 animate-pulse"
+              />
               <p className="text-sm font-bold text-slate-800 dark:text-blue-100">
                 {lang === 'fr'
                   ? 'Chargement de l’espace de travail...'
@@ -95,10 +102,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
           {mode === 'login' && (
             <>
-              <div className="space-y-2">
-                <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white text-balance">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/assets/aistudio/Compresseur_industriel_glac__en_3D_24434ba7.png"
+                  alt="FroidOps"
+                  className="w-16 h-16 rounded-2xl object-contain bg-white border border-blue-200 dark:border-blue-700 p-1 shrink-0 shadow-xs"
+                />
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white text-balance">
                   {t.appSubtitle}
                 </h1>
+              </div>
+              <div className="space-y-2">
                 <p className="text-sm font-semibold text-slate-700 dark:text-blue-200 leading-relaxed">
                   {lang === 'fr'
                     ? 'Connectez-vous avec votre compte Google professionnel ou personnel pour accéder aux fiches d’intervention, tâches et équipements.'
@@ -213,7 +227,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         </div>
       </div>
 
-      <footer className="max-w-md w-full mx-auto text-center text-xs font-bold text-slate-600 dark:text-blue-300 pb-2">
+      <footer className="relative z-10 max-w-md w-full mx-auto text-center text-xs font-bold text-slate-950 dark:text-blue-100 bg-white/85 dark:bg-[#0e1b33]/85 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800">
         {t.appName} · {t.appSubtitle}
       </footer>
     </div>

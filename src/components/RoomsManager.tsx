@@ -7,6 +7,7 @@ import {
   Eraser,
   FileText,
   Image as ImageIcon,
+  Network,
   PenTool,
   Plus,
   Save,
@@ -25,7 +26,13 @@ import {
   RoomStatus,
 } from '../types/models';
 import { compressImageToDataUrl } from '../utils/media';
-import { loadRoomsFromStorage, saveRoomsToStorage } from '../utils/roomsStorage';
+import {
+  buildGroupeVisCircuit,
+  getRoomFaultCount,
+  loadRoomsFromStorage,
+  saveRoomsToStorage,
+} from '../utils/roomsStorage';
+import { CoolingSystemDiagram } from './CoolingSystemDiagram';
 
 interface RoomsManagerProps {
   lang: Language;
@@ -40,6 +47,7 @@ const PEN_COLORS = [
 
 export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountChange }) => {
   const t = getT(lang);
+  const [viewMode, setViewMode] = useState<'diagram' | 'sheets'>('diagram');
   const [rooms, setRooms] = useState<RoomRecord[]>(() => loadRoomsFromStorage());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | RoomStatus>('all');
@@ -84,21 +92,31 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
   }, [rooms, search, statusFilter]);
 
   const handleAddRoom = () => {
+    const idx = rooms.length + 1;
+    const num = String(idx).padStart(2, '0');
+    const c1 = (idx - 1) * 2 + 1;
+    const c2 = c1 + 1;
     const newRoom: RoomRecord = {
       id: `room_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: lang === 'fr' ? 'Nouvelle chambre' : 'غرفة تبريد جديدة',
-      number: String(rooms.length + 1).padStart(2, '0'),
-      floor: lang === 'fr' ? 'RDC' : 'الطابق الأرضي',
+      name:
+        lang === 'fr'
+          ? `Chambre ${idx}`
+          : `غرفة التبريد ${idx} (Chambre ${idx})`,
+      number: num,
+      floor: `Chambre ${idx} — 2 Groupes à Vis`,
       status: 'operational',
       equipment: [],
+      circuits: [buildGroupeVisCircuit(idx, 1, c1), buildGroupeVisCircuit(idx, 2, c2)],
       schemaImage: '',
       notes: '',
       updatedAtIso: new Date().toISOString(),
     };
-    const next = [newRoom, ...rooms];
+    const next = [...rooms, newRoom];
     persistRooms(next);
-    setActiveRoom(newRoom);
-    setIsDrawingMode(false);
+    if (viewMode === 'sheets') {
+      setActiveRoom(newRoom);
+      setIsDrawingMode(false);
+    }
   };
 
   const handleSaveRoom = (updated: RoomRecord) => {
@@ -299,60 +317,117 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
     [activeRoom]
   );
 
+  const brokenCircuitItemsInActive = useMemo(() => {
+    if (!activeRoom) return [];
+    return (activeRoom.circuits || []).flatMap((cir) =>
+      cir.components
+        .filter((c) => c.status !== 'working')
+        .map((c) => ({
+          id: `${cir.id}_${c.id}`,
+          circuitTitle: lang === 'fr' ? cir.titleFr : cir.titleAr,
+          name: lang === 'fr' ? c.nameFr : c.nameAr,
+          status: c.status,
+          faultNote: c.faultNote || '',
+        }))
+    );
+  }, [activeRoom, lang]);
+
   return (
-    <div className="space-y-4">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white flex items-center gap-2">
-            <DoorOpen className="w-6 h-6 text-blue-700 dark:text-blue-400 shrink-0" />
-            <span>{t.roomsTitle}</span>
+    <div className="space-y-2.5">
+      {/* Compact Header + Sub-Tabs Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <DoorOpen className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0" />
+          <h1 className="text-base sm:text-xl font-extrabold text-slate-950 dark:text-white truncate">
+            {t.roomsTitle}
           </h1>
-          <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-blue-200 mt-0.5">
-            {t.roomsSubtitle}
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAddRoom}
-          className="min-h-[48px] px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-extrabold transition-colors shrink-0"
-        >
-          <Plus className="w-5 h-5" />
-          <span>{t.roomAdd}</span>
-        </button>
+        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+          <div className="grid grid-cols-2 gap-1 flex-1 sm:flex-none bg-blue-50 dark:bg-[#0e1b33] p-0.5 rounded-xl border border-blue-200 dark:border-blue-800">
+            <button
+              type="button"
+              onClick={() => setViewMode('diagram')}
+              className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors ${
+                viewMode === 'diagram'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                  : 'text-slate-950 dark:text-blue-100 hover:bg-white dark:hover:bg-blue-950'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.diagramTabTitle}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('sheets')}
+              className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors ${
+                viewMode === 'sheets'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                  : 'text-slate-950 dark:text-blue-100 hover:bg-white dark:hover:bg-blue-950'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.sheetsTabTitle}</span>
+            </button>
+          </div>
+
+          {viewMode === 'sheets' && (
+            <button
+              type="button"
+              onClick={handleAddRoom}
+              className="h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-xs font-extrabold shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">{t.roomAdd}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {storageNotice && (
-        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-sm font-bold text-red-700 dark:text-red-300">
+        <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-bold text-red-700 dark:text-red-300">
           {storageNotice}
         </div>
       )}
 
-      {/* Search + Filter */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div className="sm:col-span-2 relative">
-          <Search className="w-4 h-4 text-blue-700 dark:text-blue-300 absolute top-3.5 start-3.5" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.roomSearchPlaceholder}
-            className="w-full min-h-[46px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white ps-10 pe-4 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"
-          />
-        </div>
+      {viewMode === 'diagram' ? (
+        <CoolingSystemDiagram
+          lang={lang}
+          rooms={rooms}
+          onSaveAllRooms={persistRooms}
+          onAddRoom={handleAddRoom}
+          onOpenRoomSheet={(room) => {
+            setActiveRoom(room);
+            setIsDrawingMode(false);
+          }}
+          onDeleteRoom={handleDeleteRoom}
+        />
+      ) : (
+        <>
+          {/* Search + Filter */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="sm:col-span-2 relative">
+              <Search className="w-4 h-4 text-blue-700 dark:text-blue-300 absolute top-3.5 start-3.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.roomSearchPlaceholder}
+                className="w-full min-h-[46px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white ps-10 pe-4 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as 'all' | RoomStatus)}
-          className="min-h-[46px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-600"
-        >
-          <option value="all">{t.filterAll}</option>
-          <option value="broken">{t.roomStatuses.broken}</option>
-          <option value="needs_repair">{t.roomStatuses.needs_repair}</option>
-          <option value="operational">{t.roomStatuses.operational}</option>
-        </select>
-      </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | RoomStatus)}
+              className="min-h-[46px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <option value="all">{t.filterAll}</option>
+              <option value="broken">{t.roomStatuses.broken}</option>
+              <option value="needs_repair">{t.roomStatuses.needs_repair}</option>
+              <option value="operational">{t.roomStatuses.operational}</option>
+            </select>
+          </div>
 
       {/* Rooms Grid */}
       {filteredRooms.length === 0 ? (
@@ -372,7 +447,8 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
             const brokenItems = room.equipment.filter(
               (eq) => eq.status === 'broken' || eq.status === 'needs_repair'
             );
-            const hasFault = room.status !== 'operational' || brokenItems.length > 0;
+            const faultTotal = getRoomFaultCount(room);
+            const hasFault = room.status !== 'operational' || faultTotal > 0;
 
             return (
               <div
@@ -403,9 +479,10 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                     {renderRoomStatusText(room.status)}
                   </div>
 
-                  {brokenItems.length > 0 && (
+                  {faultTotal > 0 && (
                     <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs font-bold text-red-800 dark:text-red-300">
-                      {brokenItems.map((b) => b.name || '-').join(' · ')}
+                      {faultTotal} {t.diagramActiveFaults}
+                      {brokenItems.length > 0 ? ` · ${brokenItems.map((b) => b.name || '-').join(' · ')}` : ''}
                     </div>
                   )}
 
@@ -417,7 +494,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
 
                   <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-blue-200 pt-1">
                     <span className="font-mono-tabular">
-                      {room.equipment.length} {t.navEquipment}
+                      {(room.circuits || []).length} Circuits · {room.equipment.length} {t.navEquipment}
                     </span>
                     <span className="text-blue-700 dark:text-blue-300">
                       {room.schemaImage ? (lang === 'fr' ? 'Schéma ✓' : 'مخطط ✓') : ''}
@@ -451,6 +528,8 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
           })}
         </div>
       )}
+        </>
+      )}
 
       {/* Word-Like Room Document / Sheet Modal */}
       {activeRoom && (
@@ -474,19 +553,36 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
             </div>
 
             <div className="overflow-y-auto p-4 sm:p-6 space-y-5">
-              {/* Fault Alert Highlight when Room or Equipment has Problem */}
-              {(activeRoom.status !== 'operational' || brokenEquipmentInActive.length > 0) && (
+              {/* Fault Alert Highlight when Room, Circuit, or Equipment has Problem */}
+              {(activeRoom.status !== 'operational' ||
+                brokenEquipmentInActive.length > 0 ||
+                brokenCircuitItemsInActive.length > 0) && (
                 <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 space-y-2">
                   <div className="flex items-center gap-2 text-red-800 dark:text-red-300 font-extrabold text-base">
                     <AlertTriangle className="w-5 h-5 shrink-0" />
                     <span>{t.roomBrokenSummaryTitle}</span>
                   </div>
-                  {brokenEquipmentInActive.length === 0 ? (
+                  {brokenEquipmentInActive.length === 0 && brokenCircuitItemsInActive.length === 0 ? (
                     <p className="text-sm font-bold text-red-700 dark:text-red-300">
                       {t.roomStatuses[activeRoom.status]}
                     </p>
                   ) : (
                     <ul className="space-y-1.5">
+                      {brokenCircuitItemsInActive.map((item) => (
+                        <li
+                          key={item.id}
+                          className="text-sm font-bold text-red-900 dark:text-red-200 flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/60 px-3 py-2 rounded-xl"
+                        >
+                          <span>
+                            {item.circuitTitle}: {item.name} — {t.roomEqStatuses[item.status]}
+                          </span>
+                          {item.faultNote && (
+                            <span className="text-xs font-semibold text-red-700 dark:text-red-300">
+                              {item.faultNote}
+                            </span>
+                          )}
+                        </li>
+                      ))}
                       {brokenEquipmentInActive.map((item) => (
                         <li
                           key={item.id}

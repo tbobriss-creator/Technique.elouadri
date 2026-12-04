@@ -61,9 +61,24 @@ const PART_UNITS_FR = ['pcs', 'kg', 'm', 'L', 'boîte'];
 const QUICK_MEASUREMENT_PRESETS = [
   { labelAr: 'ضغط السحب (BP)', labelFr: 'Pression BP', unit: 'bar' },
   { labelAr: 'ضغط الطرد (HP)', labelFr: 'Pression HP', unit: 'bar' },
+  { labelAr: 'ضغط الزيت (Compresseur à vis)', labelFr: 'Pression huile', unit: 'bar' },
+  { labelAr: 'حرارة الزيت (FCO)', labelFr: 'Température huile', unit: '°C' },
   { labelAr: 'درجة حرارة الغرفة', labelFr: 'Température chambre', unit: '°C' },
-  { labelAr: 'شدة التيار (الضاغط)', labelFr: 'Intensité compresseur', unit: 'A' },
-  { labelAr: 'درجة التسخين المفرط', labelFr: 'Surchauffe', unit: '°C' },
+  { labelAr: 'شدة التيار (الضاغط اللولبي)', labelFr: 'Intensité compresseur', unit: 'A' },
+  { labelAr: 'التسخين المفرط / المبادل الاقتصادي', labelFr: 'Surchauffe / Économiseur', unit: '°C' },
+];
+
+const QUICK_CHAMBRE_LOCATIONS = [
+  'Chambre 1 - Groupe 1',
+  'Chambre 1 - Groupe 2',
+  'Chambre 2 - Groupe 1',
+  'Chambre 2 - Groupe 2',
+  'Chambre 3 - Groupe 1',
+  'Chambre 3 - Groupe 2',
+  'Chambre 4 - Groupe 1',
+  'Chambre 4 - Groupe 2',
+  'Chambre 5 - Groupe 1',
+  'Chambre 5 - Groupe 2',
 ];
 
 export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
@@ -569,6 +584,18 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                   onChange={(e) => setLocation(e.target.value)}
                   className={inputCls}
                 />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {QUICK_CHAMBRE_LOCATIONS.map((locPreset) => (
+                    <button
+                      key={locPreset}
+                      type="button"
+                      onClick={() => setLocation(locPreset)}
+                      className="px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-[#071121] text-[10px] font-bold text-slate-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-950"
+                    >
+                      {locPreset}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

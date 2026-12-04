@@ -41,7 +41,6 @@ export const TeamManager: React.FC<TeamManagerProps> = ({
   const [transferError, setTransferError] = useState<string | null>(null);
 
   const workerAccounts = accounts.filter((a) => a.role === 'worker');
-  const managerAccount = accounts.find((a) => a.role === 'manager');
 
   const openAddWorker = () => {
     setEditing(null);
@@ -139,8 +138,7 @@ export const TeamManager: React.FC<TeamManagerProps> = ({
             </div>
             <div className="min-w-0">
               <p className="text-base font-extrabold text-slate-950 dark:text-white truncate">
-                {managerAccount?.name || t.roleManager} ·{' '}
-                <span className="text-blue-700 dark:text-blue-300">{t.roleManager}</span>
+                {t.roleManager}
               </p>
               <p className="text-xs font-mono-tabular font-bold text-slate-700 dark:text-blue-200 truncate">
                 {currentManagerEmail}
@@ -193,7 +191,7 @@ export const TeamManager: React.FC<TeamManagerProps> = ({
                   type="text"
                   value={newManagerName}
                   onChange={(e) => setNewManagerName(e.target.value)}
-                  placeholder={managerAccount?.name || t.roleManager}
+                  placeholder={t.roleManager}
                   className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold"
                 />
               </div>

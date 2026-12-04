@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Download, Smartphone, X } from 'lucide-react';
+import { CheckCircle2, Download, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Language } from '../types/models';
 import { getT } from '../i18n/translations';
@@ -31,9 +31,11 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({ lang, isOpen, 
       <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#0e1b33] border border-blue-200 dark:border-blue-800 p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
-              <Smartphone className="w-5 h-5" />
-            </div>
+            <img
+              src="/assets/aistudio/Compresseur_industriel_glac__en_3D_24434ba7.png"
+              alt="FroidOps"
+              className="w-11 h-11 rounded-xl object-contain bg-white border border-blue-200 dark:border-blue-700 p-0.5 shrink-0"
+            />
             <h3 className="text-lg font-extrabold text-slate-950 dark:text-white">
               {t.installModalTitle}
             </h3>

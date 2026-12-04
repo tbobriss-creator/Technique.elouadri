@@ -185,6 +185,61 @@ export interface AppAlert {
 export type RoomStatus = 'operational' | 'needs_repair' | 'broken';
 export type RoomEquipmentStatus = 'working' | 'needs_repair' | 'broken';
 
+export type CircuitComponentKind =
+  | 'compressor'
+  | 'hbps_hps'
+  | 'oil_separator'
+  | 'oil_cooler'
+  | 'condenser'
+  | 'liquid_receiver'
+  | 'filter_drier'
+  | 'sight_glass'
+  | 'economizer'
+  | 'eev'
+  | 'evaporator'
+  | 'suction_filter'
+  | 'buffer_tank'
+  | 'pressure_sensor'
+  | 'manual_valve'
+  | 'custom';
+
+export type CircuitZone = 'top_suction_hp' | 'oil_loop' | 'bottom_liquid_econ';
+
+export interface CircuitComponentNode {
+  id: string;
+  kind: CircuitComponentKind;
+  zone?: CircuitZone;
+  nameAr: string;
+  nameFr: string;
+  status: RoomEquipmentStatus;
+  faultNote?: string;
+}
+
+export interface RoomCircuit {
+  id: string;
+  circuitNumber: number;
+  titleAr: string;
+  titleFr: string;
+  unitModel?: string;
+  components: CircuitComponentNode[];
+}
+
+export interface CircuitBranch {
+  id: string;
+  nameAr: string;
+  nameFr: string;
+  components: CircuitComponentNode[];
+}
+
+export interface CoolingCircuitSystem {
+  id: string;
+  titleAr: string;
+  titleFr: string;
+  mainLine: CircuitComponentNode[];
+  branches: CircuitBranch[];
+  updatedAtIso: string;
+}
+
 export interface RoomEquipmentItem {
   id: string;
   name: string;
@@ -200,6 +255,7 @@ export interface RoomRecord {
   floor: string;
   status: RoomStatus;
   equipment: RoomEquipmentItem[];
+  circuits?: RoomCircuit[];
   schemaImage: string;
   notes: string;
   updatedAtIso: string;

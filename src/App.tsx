@@ -11,7 +11,6 @@ import {
   Home,
   LogOut,
   Moon,
-  Snowflake,
   Sun,
   Users,
   WifiOff,
@@ -64,6 +63,7 @@ import {
   saveQueuedIntervention,
 } from './utils/offlineQueue';
 import { loadRoomsFromStorage } from './utils/roomsStorage';
+import { AppBackground } from './components/AppBackground';
 import { AuthGate } from './components/AuthGate';
 import { EquipmentManager } from './components/EquipmentManager';
 import { InterventionDetailModal } from './components/InterventionDetailModal';
@@ -186,10 +186,10 @@ export default function App() {
         setManagerEmail(activeManagerEmail);
 
         if (userEmail === activeManagerEmail) {
-          await claimManagerWorkspace(user.uid, user.displayName || 'الرئيس', userEmail);
+          await claimManagerWorkspace(user.uid, 'مسؤول الفريق', userEmail);
           setRole('manager');
           setCurrentMemberId('manager_primary');
-          setCurrentUserName(user.displayName || 'الرئيس');
+          setCurrentUserName('مسؤول الفريق');
           setIsAuthorized(true);
           setAccessChecked(true);
           return;
@@ -421,11 +421,11 @@ export default function App() {
     setAuthError(null);
     try {
       const userEmail = authUser.email.trim().toLowerCase();
-      await claimManagerWorkspace(authUser.uid, authUser.displayName || 'الرئيس', userEmail);
+      await claimManagerWorkspace(authUser.uid, 'مسؤول الفريق', userEmail);
       setManagerEmail(userEmail);
       setRole('manager');
       setCurrentMemberId('manager_primary');
-      setCurrentUserName(authUser.displayName || 'الرئيس');
+      setCurrentUserName('مسؤول الفريق');
       setNeedsManagerClaim(false);
       setIsAuthorized(true);
       setAccessChecked(true);
@@ -589,13 +589,16 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#071121] text-slate-950 dark:text-white flex flex-col transition-colors">
+    <div className="min-h-screen relative text-slate-950 dark:text-white flex flex-col transition-colors">
+      <AppBackground />
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0e1b33]/95 backdrop-blur-md border-b border-blue-200 dark:border-blue-900 px-3 sm:px-6 flex items-center justify-between gap-2 no-print">
+      <header className="sticky top-0 z-30 h-14 bg-white/90 dark:bg-[#0e1b33]/90 border-b border-blue-200 dark:border-blue-900 px-3 sm:px-6 flex items-center justify-between gap-2 no-print">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-700 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
-            <Snowflake className="w-4 h-4" />
-          </div>
+          <img
+            src="/assets/aistudio/Compresseur_industriel_glac__en_3D_24434ba7.png"
+            alt="FroidOps"
+            className="w-9 h-9 rounded-lg object-contain bg-white border border-blue-200 dark:border-blue-700 p-0.5 shrink-0"
+          />
           <span className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white whitespace-nowrap">
             {t.appName}
           </span>
@@ -651,15 +654,14 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="relative z-10 flex-1 flex max-w-7xl w-full mx-auto">
         {/* Desktop Manager Sidebar */}
         {role === 'manager' && (
-          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-e border-blue-200 dark:border-blue-900 bg-white dark:bg-[#0e1b33] p-4 space-y-1.5 no-print">
+          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-e border-blue-200 dark:border-blue-900 bg-white/88 dark:bg-[#0e1b33]/88 p-4 space-y-1.5 no-print">
             <div className="px-3 py-2.5 mb-2 text-xs border-b border-blue-100 dark:border-blue-900">
-              <p className="text-sm font-extrabold text-slate-950 dark:text-white truncate">
-                {currentUserName}
+              <p className="text-sm font-extrabold text-blue-700 dark:text-blue-300 truncate">
+                {t.roleManager}
               </p>
-              <p className="font-bold text-blue-700 dark:text-blue-300 truncate">{t.roleManager}</p>
             </div>
             {managerNavItems.map((item) => {
               const Icon = item.icon;
@@ -817,7 +819,7 @@ export default function App() {
 
       {/* Mobile Bottom Tab Bar (Manager only — 5 core thumb destinations) */}
       {role === 'manager' && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#0e1b33]/95 backdrop-blur-md border-t border-blue-200 dark:border-blue-900 grid grid-cols-5 items-center no-print">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/92 dark:bg-[#0e1b33]/92 border-t border-blue-200 dark:border-blue-900 grid grid-cols-5 items-center no-print">
           {[
             { id: 'home' as ManagerSection, label: t.navHome, icon: Home },
             { id: 'rooms' as ManagerSection, label: t.navRooms, icon: DoorOpen },

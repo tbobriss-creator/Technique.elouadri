@@ -255,6 +255,24 @@ export const EquipmentManager: React.FC<EquipmentManagerProps> = ({
                   onChange={(e) => setLocation(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold"
                 />
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {[1, 2, 3, 4, 5].flatMap((ch) =>
+                    [1, 2].map((gr) => (
+                      <button
+                        key={`ch${ch}_g${gr}`}
+                        type="button"
+                        onClick={() => {
+                          setLocation(`Chambre ${ch} — Groupe à Vis ${gr}`);
+                          if (!code.trim()) setCode(`CH${ch}-GV${gr}`);
+                          if (!name.trim()) setName(`Groupe à Vis RIN 1x1250S EL — Ch${ch}.${gr}`);
+                        }}
+                        className="px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-[#071121] text-[10px] font-bold text-slate-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-950"
+                      >
+                        Ch{ch} · G{gr}
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-blue-200 mb-1">
