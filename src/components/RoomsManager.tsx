@@ -19,24 +19,31 @@ import {
 } from 'lucide-react';
 import { getT } from '../i18n/translations';
 import {
+  Intervention,
   Language,
   RoomEquipmentItem,
   RoomEquipmentStatus,
   RoomRecord,
   RoomStatus,
+  TaskItem,
 } from '../types/models';
 import { compressImageToDataUrl } from '../utils/media';
 import {
   buildGroupeVisCircuit,
   getRoomFaultCount,
-  loadRoomsFromStorage,
   saveRoomsToStorage,
 } from '../utils/roomsStorage';
-import { CoolingSystemDiagram } from './CoolingSystemDiagram';
+import { uploadRoomSchema } from '../utils/storageMedia';
+import { ComponentDispatchPayload, CoolingSystemDiagram } from './CoolingSystemDiagram';
 
 interface RoomsManagerProps {
   lang: Language;
-  onRoomsCountChange?: (rooms: RoomRecord[]) => void;
+  rooms: RoomRecord[];
+  tasks?: TaskItem[];
+  interventions?: Intervention[];
+  onRoomsChange: (next: RoomRecord[], changedRoom?: RoomRecord, deletedRoomId?: string) => void;
+  onCreateTaskFromComponent?: (payload: ComponentDispatchPayload) => void;
+  onCreateInterventionFromComponent?: (payload: ComponentDispatchPayload) => void;
 }
 
 const PEN_COLORS = [
@@ -45,36 +52,65 @@ const PEN_COLORS = [
   { label: 'Black', value: '#0f172a' },
 ];
 
-export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountChange }) => {
+export const RoomsManager: React.FC<RoomsManagerProps> = ({
+  lang,
+  rooms,
+  tasks = [],
+  interventions = [],
+  onRoomsChange,
+  onCreateTaskFromComponent,
+  onCreateInterventionFromComponent,
+}) => {
   const t = getT(lang);
   const [viewMode, setViewMode] = useState<'diagram' | 'sheets'>('diagram');
-  const [rooms, setRooms] = useState<RoomRecord[]>(() => loadRoomsFromStorage());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | RoomStatus>('all');
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
 
   // Active room sheet modal (Word-like editable document + schema viewer)
-  const [activeRoom, setActiveRoom] = useState<RoomRecord | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [localRoomDraft, setLocalRoomDraft] = useState<RoomRecord | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
   const [isDrawingMode, setIsDrawingMode] = useState(false);
   const [penColor, setPenColor] = useState('#1d4ed8');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
 
-  const persistRooms = (next: RoomRecord[]) => {
-    setRooms(next);
+  const activeRoom = useMemo(() => {
+    if (!activeRoomId) return null;
+    if (localRoomDraft && localRoomDraft.id === activeRoomId) return localRoomDraft;
+    return rooms.find((r) => r.id === activeRoomId) || null;
+  }, [activeRoomId, localRoomDraft, rooms]);
+
+  useEffect(() => {
+    if (!activeRoomId) {
+      setLocalRoomDraft(null);
+      return;
+    }
+    const found = rooms.find((r) => r.id === activeRoomId) || null;
+    if (found && !saveTimerRef.current) {
+      setLocalRoomDraft(found);
+    }
+  }, [activeRoomId, rooms]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistRooms = (next: RoomRecord[], changedRoomId?: string, deletedRoomId?: string) => {
     const res = saveRoomsToStorage(next);
     if (!res.ok) {
       setStorageNotice(res.error || 'Storage full');
     } else {
       setStorageNotice(null);
     }
-    onRoomsCountChange?.(next);
+    const changedRoom = changedRoomId ? next.find((r) => r.id === changedRoomId) : undefined;
+    onRoomsChange(next, changedRoom, deletedRoomId);
   };
-
-  useEffect(() => {
-    onRoomsCountChange?.(rooms);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const filteredRooms = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -112,25 +148,40 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
       updatedAtIso: new Date().toISOString(),
     };
     const next = [...rooms, newRoom];
-    persistRooms(next);
+    persistRooms(next, newRoom.id);
     if (viewMode === 'sheets') {
-      setActiveRoom(newRoom);
+      setActiveRoomId(newRoom.id);
+      setLocalRoomDraft(newRoom);
       setIsDrawingMode(false);
     }
   };
 
-  const handleSaveRoom = (updated: RoomRecord) => {
+  const handleSaveRoom = (updated: RoomRecord, debounceCloud = false) => {
     const stamped = { ...updated, updatedAtIso: new Date().toISOString() };
+    setLocalRoomDraft(stamped);
     const next = rooms.map((r) => (r.id === stamped.id ? stamped : r));
-    persistRooms(next);
-    setActiveRoom(stamped);
+    if (debounceCloud) {
+      saveRoomsToStorage(next);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        persistRooms(next, stamped.id);
+      }, 450);
+    } else {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      persistRooms(next, stamped.id);
+    }
   };
 
   const handleDeleteRoom = (id: string) => {
     const next = rooms.filter((r) => r.id !== id);
-    persistRooms(next);
-    if (activeRoom?.id === id) {
-      setActiveRoom(null);
+    persistRooms(next, undefined, id);
+    if (activeRoomId === id) {
+      setActiveRoomId(null);
+      setLocalRoomDraft(null);
     }
   };
 
@@ -146,19 +197,18 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
     handleSaveRoom({ ...activeRoom, equipment: [...activeRoom.equipment, nextEq] });
   };
 
-  const updateEquipmentRow = (eqId: string, patch: Partial<RoomEquipmentItem>) => {
+  const updateEquipmentRow = (eqId: string, patch: Partial<RoomEquipmentItem>, debounceCloud = false) => {
     if (!activeRoom) return;
     const nextEquipment = activeRoom.equipment.map((eq) =>
       eq.id === eqId ? { ...eq, ...patch } : eq
     );
-    // Auto-escalate room status if an item is marked broken while room was operational
     let nextStatus = activeRoom.status;
     if (patch.status === 'broken') {
       nextStatus = 'broken';
     } else if (patch.status === 'needs_repair' && nextStatus === 'operational') {
       nextStatus = 'needs_repair';
     }
-    handleSaveRoom({ ...activeRoom, status: nextStatus, equipment: nextEquipment });
+    handleSaveRoom({ ...activeRoom, status: nextStatus, equipment: nextEquipment }, debounceCloud);
   };
 
   const removeEquipmentRow = (eqId: string) => {
@@ -174,7 +224,8 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
     if (!file || !activeRoom) return;
     try {
       const dataUrl = await compressImageToDataUrl(file);
-      handleSaveRoom({ ...activeRoom, schemaImage: dataUrl });
+      const storedUrl = await uploadRoomSchema(dataUrl, activeRoom.id);
+      handleSaveRoom({ ...activeRoom, schemaImage: storedUrl });
       setIsDrawingMode(false);
     } catch {
       setStorageNotice(lang === 'fr' ? 'Erreur image' : 'تعذر تحميل الصورة');
@@ -277,10 +328,11 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
     }
   };
 
-  const saveCanvasToRoom = () => {
+  const saveCanvasToRoom = async () => {
     if (!canvasRef.current || !activeRoom) return;
     const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.8);
-    handleSaveRoom({ ...activeRoom, schemaImage: dataUrl });
+    const storedUrl = await uploadRoomSchema(dataUrl, activeRoom.id);
+    handleSaveRoom({ ...activeRoom, schemaImage: storedUrl });
     setIsDrawingMode(false);
   };
 
@@ -394,13 +446,18 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
         <CoolingSystemDiagram
           lang={lang}
           rooms={rooms}
-          onSaveAllRooms={persistRooms}
+          tasks={tasks}
+          interventions={interventions}
+          onSaveAllRooms={(next, changedRoomId) => persistRooms(next, changedRoomId)}
           onAddRoom={handleAddRoom}
           onOpenRoomSheet={(room) => {
-            setActiveRoom(room);
+            setActiveRoomId(room.id);
+            setLocalRoomDraft(room);
             setIsDrawingMode(false);
           }}
           onDeleteRoom={handleDeleteRoom}
+          onCreateTaskFromComponent={onCreateTaskFromComponent}
+          onCreateInterventionFromComponent={onCreateInterventionFromComponent}
         />
       ) : (
         <>
@@ -462,7 +519,8 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveRoom(room);
+                    setActiveRoomId(room.id);
+                    setLocalRoomDraft(room);
                     setIsDrawingMode(false);
                   }}
                   className="w-full text-start space-y-2"
@@ -506,7 +564,8 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveRoom(room);
+                      setActiveRoomId(room.id);
+                      setLocalRoomDraft(room);
                       setIsDrawingMode(false);
                     }}
                     className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-extrabold"
@@ -545,7 +604,10 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
               </div>
               <button
                 type="button"
-                onClick={() => setActiveRoom(null)}
+                onClick={() => {
+                  setActiveRoomId(null);
+                  setLocalRoomDraft(null);
+                }}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-blue-800/70 hover:bg-blue-800 text-white"
               >
                 <X className="w-5 h-5" />
@@ -612,7 +674,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                   <input
                     type="text"
                     value={activeRoom.name}
-                    onChange={(e) => handleSaveRoom({ ...activeRoom, name: e.target.value })}
+                    onChange={(e) => handleSaveRoom({ ...activeRoom, name: e.target.value }, true)}
                     className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-base font-bold"
                   />
                 </div>
@@ -623,7 +685,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                   <input
                     type="text"
                     value={activeRoom.number}
-                    onChange={(e) => handleSaveRoom({ ...activeRoom, number: e.target.value })}
+                    onChange={(e) => handleSaveRoom({ ...activeRoom, number: e.target.value }, true)}
                     className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold font-mono-tabular"
                   />
                 </div>
@@ -634,7 +696,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                   <input
                     type="text"
                     value={activeRoom.floor}
-                    onChange={(e) => handleSaveRoom({ ...activeRoom, floor: e.target.value })}
+                    onChange={(e) => handleSaveRoom({ ...activeRoom, floor: e.target.value }, true)}
                     className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold"
                   />
                 </div>
@@ -702,14 +764,14 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                           type="text"
                           placeholder={t.roomEqName}
                           value={eq.name}
-                          onChange={(e) => updateEquipmentRow(eq.id, { name: e.target.value })}
+                          onChange={(e) => updateEquipmentRow(eq.id, { name: e.target.value }, true)}
                           className="sm:col-span-4 min-h-[42px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-3 text-sm font-bold"
                         />
                         <input
                           type="text"
                           placeholder={t.roomEqQty}
                           value={eq.quantity}
-                          onChange={(e) => updateEquipmentRow(eq.id, { quantity: e.target.value })}
+                          onChange={(e) => updateEquipmentRow(eq.id, { quantity: e.target.value }, true)}
                           className="sm:col-span-2 min-h-[42px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-3 text-sm font-bold font-mono-tabular"
                         />
                         <select
@@ -729,7 +791,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                           type="text"
                           placeholder={t.roomEqNote}
                           value={eq.notes || ''}
-                          onChange={(e) => updateEquipmentRow(eq.id, { notes: e.target.value })}
+                          onChange={(e) => updateEquipmentRow(eq.id, { notes: e.target.value }, true)}
                           className="sm:col-span-2 min-h-[42px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#0e1b33] text-slate-950 dark:text-white px-2.5 text-xs font-semibold"
                         />
                         <button
@@ -848,7 +910,7 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
                 <textarea
                   rows={5}
                   value={activeRoom.notes}
-                  onChange={(e) => handleSaveRoom({ ...activeRoom, notes: e.target.value })}
+                  onChange={(e) => handleSaveRoom({ ...activeRoom, notes: e.target.value }, true)}
                   placeholder={t.roomNotesPlaceholder}
                   className="w-full rounded-2xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white p-4 text-sm sm:text-base font-medium leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
@@ -858,7 +920,10 @@ export const RoomsManager: React.FC<RoomsManagerProps> = ({ lang, onRoomsCountCh
             <div className="px-5 py-3.5 border-t border-blue-100 dark:border-blue-900 bg-blue-50/50 dark:bg-[#071121] flex items-center justify-end shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveRoom(null)}
+                onClick={() => {
+                  setActiveRoomId(null);
+                  setLocalRoomDraft(null);
+                }}
                 className="min-h-[46px] px-6 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-sm font-extrabold"
               >
                 {t.close}

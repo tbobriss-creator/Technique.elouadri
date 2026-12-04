@@ -97,6 +97,12 @@ export interface Equipment {
   updatedAt?: Timestamp;
 }
 
+export interface CircuitComponentRef {
+  roomId: string;
+  circuitId: string;
+  nodeId: string;
+}
+
 export interface TaskItem {
   id: string;
   title: string;
@@ -110,6 +116,7 @@ export interface TaskItem {
   priority: PriorityLevel;
   status: InterventionStatus;
   dueDate: string;
+  circuitRef?: CircuitComponentRef;
   createdByUid: string;
   createdByName: string;
   allowedEmails: string[];
@@ -127,6 +134,7 @@ export interface Intervention {
   workerIds: string[];
   workerNames: string[];
   taskId: string;
+  circuitRef?: CircuitComponentRef;
   problem: string;
   priority: PriorityLevel;
   safetyRisk: boolean;
@@ -148,6 +156,42 @@ export interface Intervention {
   auditLog: AuditLogEntry[];
   createdByUid: string;
   createdByName: string;
+  allowedEmails: string[];
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type PreventiveFrequency = 'weekly' | 'monthly' | 'hours_500' | 'annual';
+
+export interface PreventivePlan {
+  id: string;
+  title: string;
+  equipmentCode: string;
+  location: string;
+  frequency: PreventiveFrequency;
+  intervalDays: number;
+  intervalHours: number;
+  currentHours: number;
+  nextDueHours: number;
+  lastDoneDate: string;
+  nextDueDate: string;
+  checklist: string;
+  active: boolean;
+  allowedEmails: string[];
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface SparePartInventoryItem {
+  id: string;
+  name: string;
+  code: string;
+  category: string;
+  quantity: number;
+  minThreshold: number;
+  unit: string;
+  location: string;
+  notes: string;
   allowedEmails: string[];
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -259,4 +303,7 @@ export interface RoomRecord {
   schemaImage: string;
   notes: string;
   updatedAtIso: string;
+  allowedEmails?: string[];
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }

@@ -13,7 +13,7 @@
         },
         "allowedEmails": {
           "type": "array",
-          "description": "List of verified team member emails allowed to access operational collections (max 15)."
+          "description": "List of verified team member emails allowed to access operational collections (max 30)."
         },
         "aiEnabled": {
           "type": "boolean",
@@ -98,6 +98,7 @@
         "priority": { "type": "string", "enum": ["critical_compressor", "high_safety", "high_service", "normal"] },
         "status": { "type": "string", "enum": ["new", "in_progress", "needs_review", "completed", "open"] },
         "dueDate": { "type": "string", "maxLength": 40 },
+        "circuitRef": { "type": "object" },
         "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdByName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "allowedEmails": { "type": "array" },
@@ -123,6 +124,7 @@
         "workerIds": { "type": "array" },
         "workerNames": { "type": "array" },
         "taskId": { "type": "string", "maxLength": 128 },
+        "circuitRef": { "type": "object" },
         "problem": { "type": "string", "minLength": 1, "maxLength": 1500 },
         "priority": { "type": "string", "enum": ["critical_compressor", "high_safety", "high_service", "normal"] },
         "safetyRisk": { "type": "boolean" },
@@ -156,6 +158,78 @@
         "remainingOpen", "status", "occurredAt", "managerComment", "returnedToWorker",
         "closedByName", "auditLog", "createdByUid", "createdByName", "allowedEmails",
         "createdAt", "updatedAt"
+      ]
+    },
+    "RoomRecord": {
+      "title": "RoomRecord",
+      "description": "Cold room sheet with Groupe à Vis fluidic circuits, equipment list, schema image, and Word-like notes.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "number": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "floor": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["operational", "needs_repair", "broken"] },
+        "equipment": { "type": "array" },
+        "circuits": { "type": "array" },
+        "schemaImage": { "type": "string", "maxLength": 220000 },
+        "notes": { "type": "string", "maxLength": 5000 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "number", "floor", "status", "equipment", "circuits",
+        "schemaImage", "notes", "updatedAtIso", "allowedEmails", "createdAt", "updatedAt"
+      ]
+    },
+    "PreventivePlan": {
+      "title": "PreventivePlan",
+      "description": "Preventive maintenance schedule and compressor running-hours tracker.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "equipmentCode": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "frequency": { "type": "string", "enum": ["weekly", "monthly", "hours_500", "annual"] },
+        "intervalDays": { "type": "number" },
+        "intervalHours": { "type": "number" },
+        "currentHours": { "type": "number" },
+        "nextDueHours": { "type": "number" },
+        "lastDoneDate": { "type": "string", "maxLength": 40 },
+        "nextDueDate": { "type": "string", "maxLength": 40 },
+        "checklist": { "type": "string", "maxLength": 1000 },
+        "active": { "type": "boolean" },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "equipmentCode", "location", "frequency", "intervalDays",
+        "intervalHours", "currentHours", "nextDueHours", "lastDoneDate",
+        "nextDueDate", "checklist", "active", "allowedEmails", "createdAt", "updatedAt"
+      ]
+    },
+    "SparePartItem": {
+      "title": "SparePartItem",
+      "description": "Spare parts, oil, and refrigerant stock inventory item.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 60 },
+        "quantity": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "allowedEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "code", "category", "quantity", "minThreshold",
+        "unit", "location", "notes", "allowedEmails", "createdAt", "updatedAt"
       ]
     },
     "ManagerSettings": {
@@ -197,6 +271,18 @@
     "/interventions/{interventionId}": {
       "schema": { "$ref": "#/entities/Intervention" },
       "description": "Field intervention records."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/RoomRecord" },
+      "description": "Cold rooms and Groupe à Vis fluidic schematics synced across devices."
+    },
+    "/preventive_plans/{planId}": {
+      "schema": { "$ref": "#/entities/PreventivePlan" },
+      "description": "Preventive maintenance schedules and compressor running hours."
+    },
+    "/spare_parts/{partId}": {
+      "schema": { "$ref": "#/entities/SparePartItem" },
+      "description": "Spare parts, oil, and refrigerant stock inventory."
     },
     "/manager_settings/{settingId}": {
       "schema": { "$ref": "#/entities/ManagerSettings" },

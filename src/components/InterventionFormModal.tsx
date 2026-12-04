@@ -14,6 +14,7 @@ import { auth } from '../firebase';
 import { getT } from '../i18n/translations';
 import {
   AuditLogEntry,
+  CircuitComponentRef,
   Equipment,
   EquipmentType,
   Intervention,
@@ -23,12 +24,16 @@ import {
   ReturnedToService,
   ServiceImpact,
   SparePart,
+  SparePartInventoryItem,
   TaskItem,
   TeamRosterMember,
   UserRole,
 } from '../types/models';
 import { blobToDataUrl, compressImageToDataUrl, splitDataUrl } from '../utils/media';
+import { evaluateMeasurement } from '../utils/measurementThresholds';
 import { computePriorityLevel } from '../utils/priority';
+import { uploadInterventionAudio, uploadInterventionPhotos } from '../utils/storageMedia';
+import { ComponentDispatchPayload } from './CoolingSystemDiagram';
 
 interface InterventionFormModalProps {
   lang: Language;
@@ -41,8 +46,10 @@ interface InterventionFormModalProps {
   isOnline: boolean;
   equipmentList: Equipment[];
   rosterList: TeamRosterMember[];
+  sparePartsInventory?: SparePartInventoryItem[];
   initialIntervention?: Intervention | null;
   fromTask?: TaskItem | null;
+  prefillCircuit?: ComponentDispatchPayload | null;
   onClose: () => void;
   onSaveOnline: (
     payload: Omit<Intervention, 'id' | 'createdAt' | 'updatedAt'>,
@@ -92,8 +99,10 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
   isOnline,
   equipmentList,
   rosterList,
+  sparePartsInventory = [],
   initialIntervention,
   fromTask,
+  prefillCircuit,
   onClose,
   onSaveOnline,
   onSaveOffline,
@@ -102,22 +111,25 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
   const isEditing = Boolean(initialIntervention);
 
   const [manualEquipment, setManualEquipment] = useState<boolean>(
-    Boolean(initialIntervention && !initialIntervention.equipmentId)
+    Boolean((initialIntervention && !initialIntervention.equipmentId) || prefillCircuit)
   );
   const [equipmentId, setEquipmentId] = useState<string>(
     initialIntervention?.equipmentId || fromTask?.equipmentId || ''
   );
   const [equipmentName, setEquipmentName] = useState<string>(
-    initialIntervention?.equipmentName || fromTask?.equipmentName || ''
+    initialIntervention?.equipmentName || fromTask?.equipmentName || prefillCircuit?.equipmentName || ''
   );
   const [equipmentCode, setEquipmentCode] = useState<string>(
-    initialIntervention?.equipmentCode || ''
+    initialIntervention?.equipmentCode || prefillCircuit?.equipmentCode || ''
   );
   const [equipmentType, setEquipmentType] = useState<EquipmentType>(
-    (initialIntervention?.equipmentType || fromTask?.equipmentType || 'compresseur') as EquipmentType
+    (initialIntervention?.equipmentType ||
+      fromTask?.equipmentType ||
+      prefillCircuit?.equipmentType ||
+      'compresseur') as EquipmentType
   );
   const [location, setLocation] = useState<string>(
-    initialIntervention?.location || fromTask?.location || ''
+    initialIntervention?.location || fromTask?.location || prefillCircuit?.location || ''
   );
 
   const defaultWorkerIds = initialIntervention?.workerIds?.length
@@ -131,10 +143,13 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
   const [selectedWorkerIds, setSelectedWorkerIds] = useState<string[]>(defaultWorkerIds);
   const [problem, setProblem] = useState<string>(
     initialIntervention?.problem ||
-      (fromTask ? `${fromTask.title}${fromTask.description ? ` — ${fromTask.description}` : ''}` : '')
+      (fromTask
+        ? `${fromTask.title}${fromTask.description ? ` — ${fromTask.description}` : ''}`
+        : prefillCircuit?.problem || '')
   );
   const [safetyRisk, setSafetyRisk] = useState<boolean>(
-    initialIntervention?.safetyRisk ?? (fromTask?.priority === 'high_safety')
+    initialIntervention?.safetyRisk ??
+      (fromTask?.priority === 'high_safety' || prefillCircuit?.priority === 'high_safety')
   );
   const [serviceImpact, setServiceImpact] = useState<ServiceImpact>(
     initialIntervention?.serviceImpact || 'degraded'
@@ -422,6 +437,16 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
       const nextStatus: InterventionStatus =
         role === 'worker' && status === 'completed' ? 'needs_review' : status;
 
+      let finalPhotos = photos;
+      let finalAudio = audioRecording;
+      if (isOnline) {
+        finalPhotos = await uploadInterventionPhotos(photos, currentUid);
+        finalAudio = await uploadInterventionAudio(audioRecording, currentUid);
+      }
+
+      const linkedCircuitRef: CircuitComponentRef | undefined =
+        initialIntervention?.circuitRef || fromTask?.circuitRef || prefillCircuit?.circuitRef;
+
       const payload: Omit<Intervention, 'id' | 'createdAt' | 'updatedAt'> = {
         equipmentId: manualEquipment ? '' : equipmentId,
         equipmentName: equipmentName.trim().slice(0, 120),
@@ -431,6 +456,7 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
         workerIds: selectedWorkerIds,
         workerNames,
         taskId: initialIntervention?.taskId || fromTask?.id || '',
+        ...(linkedCircuitRef ? { circuitRef: linkedCircuitRef } : {}),
         problem: problem.trim().slice(0, 1500),
         priority: computedPriority,
         safetyRisk,
@@ -438,8 +464,8 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
         measurements: cleanMeasurements,
         checksAndWork: checksAndWork.trim().slice(0, 3000),
         spareParts: cleanParts,
-        photos,
-        audioRecording,
+        photos: finalPhotos,
+        audioRecording: finalAudio,
         aiMediaSummaryText: aiMediaSummaryText.trim().slice(0, 2500),
         result: result.trim().slice(0, 1500),
         returnedToService,
@@ -701,54 +727,84 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
               ))}
             </div>
 
-            {measurements.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  placeholder={t.measurementLabel}
-                  value={m.label}
-                  onChange={(e) =>
-                    setMeasurements((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row))
-                    )
-                  }
-                  className="col-span-5 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold"
-                />
-                <input
-                  type="text"
-                  placeholder={t.measurementValue}
-                  value={m.value}
-                  onChange={(e) =>
-                    setMeasurements((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row))
-                    )
-                  }
-                  className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold font-mono-tabular"
-                />
-                <select
-                  value={m.unit}
-                  onChange={(e) =>
-                    setMeasurements((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
-                    )
-                  }
-                  className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2 text-sm font-bold font-mono-tabular"
-                >
-                  {MEASUREMENT_UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setMeasurements((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-xl"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
+            {measurements.map((m, idx) => {
+              const evalRes = m.value.trim()
+                ? evaluateMeasurement(m.label, m.value, m.unit, lang)
+                : { severity: 'normal' as const, hint: '' };
+              return (
+                <div key={idx} className="space-y-1">
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      placeholder={t.measurementLabel}
+                      value={m.label}
+                      onChange={(e) =>
+                        setMeasurements((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row))
+                        )
+                      }
+                      className="col-span-5 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2.5 text-sm font-bold"
+                    />
+                    <input
+                      type="text"
+                      placeholder={t.measurementValue}
+                      value={m.value}
+                      onChange={(e) =>
+                        setMeasurements((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row))
+                        )
+                      }
+                      className={`col-span-3 min-h-[44px] rounded-xl border px-2.5 text-sm font-bold font-mono-tabular bg-white dark:bg-[#071121] text-slate-950 dark:text-white ${
+                        evalRes.severity === 'critical'
+                          ? 'border-red-500 ring-1 ring-red-400'
+                          : evalRes.severity === 'warning'
+                          ? 'border-amber-500 ring-1 ring-amber-400'
+                          : 'border-blue-200 dark:border-blue-800'
+                      }`}
+                    />
+                    <select
+                      value={m.unit}
+                      onChange={(e) =>
+                        setMeasurements((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
+                        )
+                      }
+                      className="col-span-3 min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-2 text-sm font-bold font-mono-tabular"
+                    >
+                      {MEASUREMENT_UNITS.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setMeasurements((prev) => prev.filter((_, i) => i !== idx))}
+                      className="col-span-1 min-h-[44px] flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-xl"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {evalRes.hint && (
+                    <p
+                      className={`text-[11px] font-extrabold px-2 ${
+                        evalRes.severity === 'critical'
+                          ? 'text-red-600 dark:text-red-400'
+                          : evalRes.severity === 'warning'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {evalRes.severity === 'critical'
+                        ? `⚠ ${t.measurementAbnormalCritical}: ${evalRes.hint}`
+                        : evalRes.severity === 'warning'
+                        ? `⚠ ${t.measurementAbnormalWarning}: ${evalRes.hint}`
+                        : `✓ ${evalRes.hint}`}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Checks & Work Done */}
@@ -779,6 +835,25 @@ export const InterventionFormModal: React.FC<InterventionFormModalProps> = ({
                 <span>{t.addSparePart}</span>
               </button>
             </div>
+            {sparePartsInventory.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {sparePartsInventory.slice(0, 6).map((stockItem) => (
+                  <button
+                    key={stockItem.id}
+                    type="button"
+                    onClick={() =>
+                      setSpareParts((prev) => [
+                        ...prev,
+                        { name: stockItem.name, quantity: '1', unit: stockItem.unit || 'pcs' },
+                      ])
+                    }
+                    className="px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-[#071121] text-[10px] font-bold text-slate-900 dark:text-blue-100 hover:bg-blue-100 dark:hover:bg-blue-950"
+                  >
+                    + {stockItem.name} ({stockItem.quantity} {stockItem.unit})
+                  </button>
+                ))}
+              </div>
+            )}
             {spareParts.map((part, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                 <input

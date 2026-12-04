@@ -22,11 +22,16 @@ import { getT } from '../i18n/translations';
 import {
   CircuitComponentKind,
   CircuitComponentNode,
+  CircuitComponentRef,
   CircuitZone,
+  EquipmentType,
+  Intervention,
   Language,
+  PriorityLevel,
   RoomCircuit,
   RoomEquipmentStatus,
   RoomRecord,
+  TaskItem,
 } from '../types/models';
 import {
   COMPONENT_CATALOG,
@@ -38,19 +43,57 @@ import {
 } from '../utils/roomsStorage';
 import { CircuitComponentIcon } from './CircuitComponentIcon';
 
+export interface ComponentDispatchPayload {
+  equipmentName: string;
+  equipmentCode: string;
+  equipmentType: EquipmentType;
+  location: string;
+  problem: string;
+  priority: PriorityLevel;
+  circuitRef: CircuitComponentRef;
+}
+
 interface CoolingSystemDiagramProps {
   lang: Language;
   rooms: RoomRecord[];
-  onSaveAllRooms: (next: RoomRecord[]) => void;
+  tasks?: TaskItem[];
+  interventions?: Intervention[];
+  onSaveAllRooms: (next: RoomRecord[], changedRoomId?: string) => void;
   onAddRoom: () => void;
   onOpenRoomSheet: (room: RoomRecord) => void;
   onDeleteRoom: (roomId: string) => void;
+  onCreateTaskFromComponent?: (payload: ComponentDispatchPayload) => void;
+  onCreateInterventionFromComponent?: (payload: ComponentDispatchPayload) => void;
 }
 
 interface SelectedNodeRef {
   roomId: string;
   circuitId: string;
   nodeId: string;
+}
+
+function mapKindToEquipmentType(kind: CircuitComponentKind): EquipmentType {
+  switch (kind) {
+    case 'compressor':
+      return 'compresseur';
+    case 'evaporator':
+      return 'evaporateur';
+    case 'condenser':
+      return 'condenseur';
+    case 'hbps_hps':
+    case 'pressure_sensor':
+      return 'armoire_electrique';
+    case 'eev':
+    case 'economizer':
+      return 'detendeur';
+    case 'oil_separator':
+    case 'oil_cooler':
+    case 'liquid_receiver':
+    case 'buffer_tank':
+      return 'centrale';
+    default:
+      return 'autre';
+  }
 }
 
 interface AddTargetRef {
@@ -115,10 +158,14 @@ function getCompactMobileLabel(node: CircuitComponentNode, lang: Language): stri
 export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
   lang,
   rooms,
+  tasks = [],
+  interventions = [],
   onSaveAllRooms,
   onAddRoom,
   onOpenRoomSheet,
   onDeleteRoom,
+  onCreateTaskFromComponent,
+  onCreateInterventionFromComponent,
 }) => {
   const t = getT(lang);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(() => rooms[0]?.id || '');
@@ -196,7 +243,7 @@ export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
         status: recomputeRoomStatus(draftRoom),
       };
     });
-    onSaveAllRooms(next);
+    onSaveAllRooms(next, roomId);
   };
 
   const handleAddCircuitToRoom = (roomId: string) => {
@@ -333,6 +380,59 @@ export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
     return 'bg-white dark:bg-[#071121] border-slate-900 dark:border-blue-400 text-slate-950 dark:text-white hover:border-blue-700 dark:hover:border-blue-300';
   };
 
+  const hasOpenLinkForNode = (roomId: string, circuitId: string, nodeId: string): boolean => {
+    const openTask = tasks.some(
+      (tk) =>
+        tk.status !== 'completed' &&
+        tk.circuitRef?.roomId === roomId &&
+        tk.circuitRef?.circuitId === circuitId &&
+        tk.circuitRef?.nodeId === nodeId
+    );
+    if (openTask) return true;
+    return interventions.some(
+      (iv) =>
+        iv.status !== 'completed' &&
+        iv.circuitRef?.roomId === roomId &&
+        iv.circuitRef?.circuitId === circuitId &&
+        iv.circuitRef?.nodeId === nodeId
+    );
+  };
+
+  const buildDispatchPayload = (): ComponentDispatchPayload | null => {
+    if (!selectedContext || !selectedNodeRef) return null;
+    const { room, circuit, node } = selectedContext;
+    const compName = lang === 'fr' ? node.nameFr : node.nameAr;
+    const roomNum = parseInt(room.number, 10) || 1;
+    const groupIdx = Math.max(1, (room.circuits || []).findIndex((c) => c.id === circuit.id) + 1);
+    const eqCode = `CH${roomNum}-GV${groupIdx}`;
+    const location = `Chambre ${roomNum} — Groupe à Vis ${groupIdx}`;
+    const priority: PriorityLevel =
+      node.kind === 'compressor' || node.kind === 'hbps_hps'
+        ? 'critical_compressor'
+        : node.status === 'broken'
+        ? 'high_service'
+        : 'normal';
+    const problem = node.faultNote?.trim()
+      ? `${compName}: ${node.faultNote.trim()}`
+      : lang === 'fr'
+      ? `Contrôle / panne sur ${compName} (${circuit.titleFr})`
+      : `فحص / عطب في ${compName} (${circuit.titleAr})`;
+
+    return {
+      equipmentName: `${compName} (${eqCode})`,
+      equipmentCode: eqCode,
+      equipmentType: mapKindToEquipmentType(node.kind),
+      location,
+      problem,
+      priority,
+      circuitRef: {
+        roomId: selectedNodeRef.roomId,
+        circuitId: selectedNodeRef.circuitId,
+        nodeId: selectedNodeRef.nodeId,
+      },
+    };
+  };
+
   const renderCompactNode = (
     roomId: string,
     circuitId: string,
@@ -340,6 +440,7 @@ export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
     isOilLoop = false
   ) => {
     const isFaulty = node.status !== 'working';
+    const isLinked = hasOpenLinkForNode(roomId, circuitId, node.id);
     const dimmed = onlyFaults && !isFaulty;
 
     return (
@@ -363,6 +464,12 @@ export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
           >
             !
           </span>
+        )}
+        {isLinked && (
+          <span
+            className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-[#0e1b33]"
+            title={t.diagramLinkedOpenBadge}
+          />
         )}
         <CircuitComponentIcon
           kind={node.kind}
@@ -878,6 +985,53 @@ export const CoolingSystemDiagram: React.FC<CoolingSystemDiagramProps> = ({
                   className="w-full min-h-[44px] rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-[#071121] text-slate-950 dark:text-white px-3 text-sm font-bold"
                 />
               </div>
+
+              {/* 1-Tap Dispatch to Worker Task or Intervention */}
+              {(onCreateTaskFromComponent || onCreateInterventionFromComponent) && (
+                <div className="space-y-2 pt-2 border-t border-blue-100 dark:border-blue-900">
+                  {hasOpenLinkForNode(
+                    selectedNodeRef.roomId,
+                    selectedNodeRef.circuitId,
+                    selectedNodeRef.nodeId
+                  ) && (
+                    <div className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-xs font-extrabold text-blue-700 dark:text-blue-300">
+                      • {t.diagramLinkedOpenBadge}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {onCreateTaskFromComponent && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const payload = buildDispatchPayload();
+                          if (!payload) return;
+                          setSelectedNodeRef(null);
+                          onCreateTaskFromComponent(payload);
+                        }}
+                        className="min-h-[44px] px-3 rounded-xl bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      >
+                        <Wrench className="w-4 h-4" />
+                        <span>{t.diagramAssignTaskBtn}</span>
+                      </button>
+                    )}
+                    {onCreateInterventionFromComponent && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const payload = buildDispatchPayload();
+                          if (!payload) return;
+                          setSelectedNodeRef(null);
+                          onCreateInterventionFromComponent(payload);
+                        }}
+                        className="min-h-[44px] px-3 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-[#071121] hover:bg-blue-100 dark:hover:bg-blue-950 text-blue-800 dark:text-blue-200 text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{t.diagramOpenInterventionBtn}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Symbol + Name + Zone */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-blue-100 dark:border-blue-900">

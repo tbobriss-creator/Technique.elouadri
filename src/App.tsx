@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import {
   BarChart3,
+  Bell,
   Bot,
   CheckSquare,
   Cpu,
@@ -29,32 +30,48 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useTheme } from './hooks/useTheme';
 import {
   AuditLogEntry,
+  CircuitComponentRef,
   Equipment,
   Intervention,
   InterventionStatus,
   Language,
   ManagerSettings,
   OfflineQueuedIntervention,
+  PreventivePlan,
   RoomRecord,
+  SparePartInventoryItem,
   TaskItem,
   TeamAccount,
   TeamRosterMember,
   UserRole,
 } from './types/models';
 import {
+  adjustSparePartQuantity,
   bindWorkerUid,
   claimManagerWorkspace,
   createIntervention,
+  decrementInventoryFromParts,
   deleteTeamMember,
   removeEquipment,
   removeIntervention,
+  removePreventivePlan,
+  removeRoomRecord,
+  removeSparePartItem,
   removeTask,
   saveEquipment,
   saveManagerSettings,
+  savePreventivePlan,
+  saveRoomRecord,
+  saveSparePartItem,
   saveTask,
   saveTeamMember,
+  seedDefaultEquipmentBatch,
+  seedDefaultPreventivePlans,
+  seedDefaultSpareParts,
+  syncRoomsBatch,
   transferManagerAccount,
   updateIntervention,
+  updatePreventivePlanProgress,
   updateTaskStatus,
 } from './utils/firestoreService';
 import {
@@ -62,9 +79,16 @@ import {
   removeQueuedIntervention,
   saveQueuedIntervention,
 } from './utils/offlineQueue';
-import { loadRoomsFromStorage } from './utils/roomsStorage';
+import { loadRoomsFromStorage, saveRoomsToStorage } from './utils/roomsStorage';
+import {
+  getNotificationEnabled,
+  requestNotificationPermission,
+  sendAppNotification,
+  setNotificationEnabled,
+} from './utils/notifications';
 import { AppBackground } from './components/AppBackground';
 import { AuthGate } from './components/AuthGate';
+import { ComponentDispatchPayload } from './components/CoolingSystemDiagram';
 import { EquipmentManager } from './components/EquipmentManager';
 import { InterventionDetailModal } from './components/InterventionDetailModal';
 import { InterventionFormModal } from './components/InterventionFormModal';
@@ -87,6 +111,8 @@ export default function App() {
   const isOnline = useOnlineStatus();
   const { theme, toggleTheme } = useTheme();
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [notifEnabled, setNotifEnabled] = useState(getNotificationEnabled());
+  const roomsSyncedOnceRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -127,6 +153,11 @@ export default function App() {
   const [tasksList, setTasksList] = useState<TaskItem[]>([]);
   const [interventionsList, setInterventionsList] = useState<Intervention[]>([]);
   const [roomsList, setRoomsList] = useState<RoomRecord[]>(() => loadRoomsFromStorage());
+  const [preventivePlansList, setPreventivePlansList] = useState<PreventivePlan[]>([]);
+  const [sparePartsList, setSparePartsList] = useState<SparePartInventoryItem[]>([]);
+
+  const [prefillTaskFromCircuit, setPrefillTaskFromCircuit] = useState<ComponentDispatchPayload | null>(null);
+  const [prefillIntFromCircuit, setPrefillIntFromCircuit] = useState<ComponentDispatchPayload | null>(null);
 
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueuedIntervention[]>([]);
   const [syncingQueue, setSyncingQueue] = useState(false);
@@ -156,6 +187,8 @@ export default function App() {
       setEquipmentList([]);
       setTasksList([]);
       setInterventionsList([]);
+      setPreventivePlansList([]);
+      setSparePartsList([]);
 
       if (!user) {
         setAccessChecked(true);
@@ -317,6 +350,59 @@ export default function App() {
       (error) => handleFirestoreError(error, OperationType.LIST, 'interventions')
     );
 
+    const roomsRef = query(
+      collection(db, 'rooms'),
+      where('allowedEmails', 'array-contains', userEmail)
+    );
+    const unsubRooms = onSnapshot(
+      roomsRef,
+      (snap) => {
+        if (snap.empty) {
+          if (!roomsSyncedOnceRef.current && role === 'manager' && allowedEmails.length > 0) {
+            roomsSyncedOnceRef.current = true;
+            syncRoomsBatch(loadRoomsFromStorage(), allowedEmails).catch(console.error);
+          }
+        } else {
+          roomsSyncedOnceRef.current = true;
+          const cloudRooms = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<RoomRecord, 'id'>),
+          }));
+          setRoomsList(cloudRooms);
+          saveRoomsToStorage(cloudRooms);
+        }
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'rooms')
+    );
+
+    const pmRef = query(
+      collection(db, 'preventive_plans'),
+      where('allowedEmails', 'array-contains', userEmail)
+    );
+    const unsubPm = onSnapshot(
+      pmRef,
+      (snap) => {
+        setPreventivePlansList(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PreventivePlan, 'id'>) }))
+        );
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'preventive_plans')
+    );
+
+    const partsRef = query(
+      collection(db, 'spare_parts'),
+      where('allowedEmails', 'array-contains', userEmail)
+    );
+    const unsubParts = onSnapshot(
+      partsRef,
+      (snap) => {
+        setSparePartsList(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SparePartInventoryItem, 'id'>) }))
+        );
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'spare_parts')
+    );
+
     let unsubAccounts: () => void = () => {};
     let unsubSettings: () => void = () => {};
     if (role === 'manager') {
@@ -346,10 +432,13 @@ export default function App() {
       unsubEq();
       unsubTasks();
       unsubInt();
+      unsubRooms();
+      unsubPm();
+      unsubParts();
       unsubAccounts();
       unsubSettings();
     };
-  }, [authUser, isAuthorized, role]);
+  }, [authUser, isAuthorized, role, allowedEmails]);
 
   // Offline Queue load & sync
   const refreshQueue = useCallback(async () => {
@@ -374,6 +463,9 @@ export default function App() {
             await updateIntervention(item.targetId, item.payload);
           } else {
             await createIntervention({ ...item.payload, allowedEmails });
+            if (item.payload.spareParts && item.payload.spareParts.length > 0) {
+              await decrementInventoryFromParts(item.payload.spareParts, sparePartsList);
+            }
           }
           await removeQueuedIntervention(item.localId);
         } catch (err) {
@@ -388,7 +480,7 @@ export default function App() {
     } finally {
       setSyncingQueue(false);
     }
-  }, [isOnline, isAuthorized, syncingQueue, allowedEmails, refreshQueue]);
+  }, [isOnline, isAuthorized, syncingQueue, allowedEmails, sparePartsList, refreshQueue]);
 
   useEffect(() => {
     if (isOnline && isAuthorized && offlineQueue.length > 0) {
@@ -446,6 +538,39 @@ export default function App() {
     await signInWithPopup(auth, googleProvider);
   };
 
+  const resolveLinkedSchematicNode = async (circuitRef?: CircuitComponentRef) => {
+    if (!circuitRef || allowedEmails.length === 0) return;
+    const room = roomsList.find((r) => r.id === circuitRef.roomId);
+    if (!room) return;
+    let roomChanged = false;
+    const nextCircuits = (room.circuits || []).map((cir) => {
+      if (cir.id !== circuitRef.circuitId) return cir;
+      const nextComps = cir.components.map((comp) => {
+        if (comp.id !== circuitRef.nodeId) return comp;
+        if (comp.status !== 'working') {
+          roomChanged = true;
+          return { ...comp, status: 'working' as const, faultNote: '' };
+        }
+        return comp;
+      });
+      return { ...cir, components: nextComps };
+    });
+    if (roomChanged) {
+      const anyFaults =
+        nextCircuits.some((cir) => cir.components.some((c) => c.status !== 'working')) ||
+        room.equipment.some((eq) => eq.status !== 'working');
+      const updatedRoom: RoomRecord = {
+        ...room,
+        status: anyFaults ? room.status : 'operational',
+        circuits: nextCircuits,
+      };
+      const nextRooms = roomsList.map((r) => (r.id === updatedRoom.id ? updatedRoom : r));
+      setRoomsList(nextRooms);
+      saveRoomsToStorage(nextRooms);
+      await saveRoomRecord(updatedRoom, allowedEmails);
+    }
+  };
+
   const handleSaveInterventionOnline = async (
     payload: Omit<Intervention, 'id' | 'createdAt' | 'updatedAt'>,
     existingId?: string
@@ -454,6 +579,7 @@ export default function App() {
       if (role === 'worker') {
         const {
           taskId: _taskId,
+          circuitRef: _circuitRef,
           occurredAt: _occurredAt,
           managerComment: _managerComment,
           closedByName: _closedByName,
@@ -474,6 +600,13 @@ export default function App() {
           payload.status === 'completed' ? 'completed' : 'in_progress'
         );
       }
+      if (payload.spareParts && payload.spareParts.length > 0) {
+        await decrementInventoryFromParts(payload.spareParts, sparePartsList);
+      }
+    }
+
+    if (payload.status === 'completed' && payload.circuitRef) {
+      await resolveLinkedSchematicNode(payload.circuitRef);
     }
   };
 
@@ -499,10 +632,43 @@ export default function App() {
   ) => {
     const target = interventionsList.find((i) => i.id === id);
     if (!target) return;
+    const nextStatus = updates.status || target.status;
+    const circuitRef = updates.circuitRef || target.circuitRef;
+
     await updateIntervention(id, {
       ...updates,
       auditLog: [...target.auditLog, auditEntry].slice(-50),
     });
+
+    if (nextStatus === 'completed' && circuitRef) {
+      await resolveLinkedSchematicNode(circuitRef);
+    }
+  };
+
+  const handleRoomsChange = async (
+    nextRooms: RoomRecord[],
+    changedRoom?: RoomRecord,
+    deletedRoomId?: string
+  ) => {
+    setRoomsList(nextRooms);
+    if (isAuthorized && allowedEmails.length > 0) {
+      if (changedRoom) {
+        await saveRoomRecord(changedRoom, allowedEmails);
+      }
+      if (deletedRoomId) {
+        await removeRoomRecord(deletedRoomId);
+      }
+    }
+  };
+
+  const handleToggleNotifications = async () => {
+    const perm = await requestNotificationPermission();
+    const enabled = perm === 'granted';
+    setNotificationEnabled(enabled);
+    setNotifEnabled(enabled);
+    if (enabled) {
+      sendAppNotification('FroidOps', lang === 'fr' ? 'Notifications activées' : 'التنبيهات مفعلة');
+    }
   };
 
   if (!authReady || (authUser && !accessChecked)) {
@@ -613,6 +779,22 @@ export default function App() {
 
           <button
             type="button"
+            onClick={handleToggleNotifications}
+            title={notifEnabled ? t.notifActiveBadge : t.notifEnableBtn}
+            className={`min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg border text-xs font-extrabold ${
+              notifEnabled
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'border-blue-200 dark:border-blue-700 bg-white dark:bg-[#071121] text-slate-950 dark:text-white'
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">
+              {notifEnabled ? t.notifActiveBadge : t.notifEnableBtn}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleTheme}
             title={theme === 'dark' ? t.dayModeFull : t.nightModeFull}
             className="min-h-[36px] px-2.5 inline-flex items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-[#071121] text-xs font-extrabold text-slate-950 dark:text-white hover:bg-blue-50 dark:hover:bg-blue-950 whitespace-nowrap"
@@ -704,11 +886,13 @@ export default function App() {
               onNewIntervention={() => {
                 setEditingIntervention(null);
                 setTaskForIntervention(null);
+                setPrefillIntFromCircuit(null);
                 setFormModalOpen(true);
               }}
               onLogFromTask={(task) => {
                 setEditingIntervention(null);
                 setTaskForIntervention(task);
+                setPrefillIntFromCircuit(null);
                 setFormModalOpen(true);
               }}
               onSelectIntervention={(item) => setSelectedIntervention(item)}
@@ -729,6 +913,7 @@ export default function App() {
                   onNewIntervention={() => {
                     setEditingIntervention(null);
                     setTaskForIntervention(null);
+                    setPrefillIntFromCircuit(null);
                     setFormModalOpen(true);
                   }}
                   onSelectIntervention={(item) => setSelectedIntervention(item)}
@@ -736,7 +921,23 @@ export default function App() {
               )}
 
               {managerSection === 'rooms' && (
-                <RoomsManager lang={lang} onRoomsCountChange={setRoomsList} />
+                <RoomsManager
+                  lang={lang}
+                  rooms={roomsList}
+                  tasks={tasksList}
+                  interventions={interventionsList}
+                  onRoomsChange={handleRoomsChange}
+                  onCreateTaskFromComponent={(payload) => {
+                    setPrefillTaskFromCircuit(payload);
+                    setManagerSection('tasks');
+                  }}
+                  onCreateInterventionFromComponent={(payload) => {
+                    setPrefillIntFromCircuit(payload);
+                    setEditingIntervention(null);
+                    setTaskForIntervention(null);
+                    setFormModalOpen(true);
+                  }}
+                />
               )}
 
               {managerSection === 'interventions' && (
@@ -747,6 +948,7 @@ export default function App() {
                   onNewIntervention={() => {
                     setEditingIntervention(null);
                     setTaskForIntervention(null);
+                    setPrefillIntFromCircuit(null);
                     setFormModalOpen(true);
                   }}
                   onSelectIntervention={(item) => setSelectedIntervention(item)}
@@ -760,11 +962,23 @@ export default function App() {
                   currentUserName={currentUserName}
                   allowedEmails={allowedEmails}
                   tasks={tasksList}
+                  preventivePlans={preventivePlansList}
                   equipmentList={equipmentList}
                   rosterList={rosterList}
+                  teamAccounts={teamAccounts}
+                  prefillFromCircuit={prefillTaskFromCircuit}
+                  onClearPrefill={() => setPrefillTaskFromCircuit(null)}
                   onSaveTask={saveTask}
                   onUpdateStatus={updateTaskStatus}
                   onDeleteTask={removeTask}
+                  onSavePreventivePlan={(data, existingId) =>
+                    savePreventivePlan(data, existingId)
+                  }
+                  onUpdatePreventiveProgress={updatePreventivePlanProgress}
+                  onDeletePreventivePlan={removePreventivePlan}
+                  onSeedPreventivePlans={() =>
+                    seedDefaultPreventivePlans(preventivePlansList, allowedEmails)
+                  }
                 />
               )}
 
@@ -772,9 +986,15 @@ export default function App() {
                 <EquipmentManager
                   lang={lang}
                   equipmentList={equipmentList}
+                  spareParts={sparePartsList}
                   allowedEmails={allowedEmails}
                   onSave={saveEquipment}
                   onDelete={removeEquipment}
+                  onSeed10Groups={() => seedDefaultEquipmentBatch(equipmentList, allowedEmails)}
+                  onSaveSparePart={(data, existingId) => saveSparePartItem(data, existingId)}
+                  onAdjustSparePartQty={adjustSparePartQuantity}
+                  onDeleteSparePart={removeSparePartItem}
+                  onSeedSpareParts={() => seedDefaultSpareParts(sparePartsList, allowedEmails)}
                 />
               )}
 
@@ -796,6 +1016,9 @@ export default function App() {
                   tasks={tasksList}
                   interventions={interventionsList}
                   rosterList={rosterList}
+                  rooms={roomsList}
+                  preventivePlans={preventivePlansList}
+                  spareParts={sparePartsList}
                   allowedEmails={allowedEmails}
                   managerUid={authUser.uid}
                 />
@@ -871,12 +1094,15 @@ export default function App() {
           isOnline={isOnline}
           equipmentList={equipmentList}
           rosterList={rosterList}
+          sparePartsInventory={sparePartsList}
           initialIntervention={editingIntervention}
           fromTask={taskForIntervention}
+          prefillCircuit={prefillIntFromCircuit}
           onClose={() => {
             setFormModalOpen(false);
             setEditingIntervention(null);
             setTaskForIntervention(null);
+            setPrefillIntFromCircuit(null);
           }}
           onSaveOnline={handleSaveInterventionOnline}
           onSaveOffline={handleSaveInterventionOffline}

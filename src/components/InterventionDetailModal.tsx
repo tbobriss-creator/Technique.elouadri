@@ -15,6 +15,7 @@ import {
   Language,
   UserRole,
 } from '../types/models';
+import { evaluateMeasurement } from '../utils/measurementThresholds';
 import { getMissingInfoReasons, isOverdueMoreThan3Days } from '../utils/priority';
 import { PriorityLabel, StatusLabel } from './StatusBadge';
 
@@ -229,19 +230,41 @@ export const InterventionDetailModal: React.FC<InterventionDetailModalProps> = (
               <div className="border border-blue-200 dark:border-blue-800 rounded-xl overflow-hidden">
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-blue-100 dark:divide-blue-900">
-                    {intervention.measurements.map((m, idx) => (
-                      <tr key={idx}>
-                        <td className="px-3.5 py-2.5 text-slate-800 dark:text-blue-100 font-bold">
-                          {m.label}
-                        </td>
-                        <td className="px-3.5 py-2.5 font-mono-tabular font-extrabold text-slate-950 dark:text-white text-end">
-                          {m.value}{' '}
-                          <span className="font-semibold text-blue-700 dark:text-blue-300">
-                            {m.unit}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {intervention.measurements.map((m, idx) => {
+                      const evalRes = evaluateMeasurement(m.label, m.value, m.unit, lang);
+                      return (
+                        <tr key={idx}>
+                          <td className="px-3.5 py-2.5 text-slate-800 dark:text-blue-100 font-bold">
+                            <span>{m.label}</span>
+                            {evalRes.severity !== 'normal' && evalRes.hint && (
+                              <p
+                                className={`text-[11px] font-extrabold mt-0.5 ${
+                                  evalRes.severity === 'critical'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                ⚠ {evalRes.hint}
+                              </p>
+                            )}
+                          </td>
+                          <td
+                            className={`px-3.5 py-2.5 font-mono-tabular font-extrabold text-end ${
+                              evalRes.severity === 'critical'
+                                ? 'text-red-600 dark:text-red-400'
+                                : evalRes.severity === 'warning'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-slate-950 dark:text-white'
+                            }`}
+                          >
+                            {m.value}{' '}
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">
+                              {m.unit}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
